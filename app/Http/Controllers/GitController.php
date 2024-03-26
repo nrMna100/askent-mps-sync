@@ -16,7 +16,7 @@ class GitController extends Controller
     public function pull(Request $request):JsonResponse
     {
         if ($request->has('secret_key') && $request->get('secret_key') === 'woesZOLG2mqKY2P3658u') {
-            exec('cd ../../../ && git reset --hard && git pull --rebase && php artisan migrate --force && php artisan optimize');
+            exec('cd ../ && git reset --hard && git pull --rebase && php artisan migrate --force && php artisan optimize');
 
             return response()->json([
                 'status' => 'Success'
