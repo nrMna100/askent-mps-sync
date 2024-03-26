@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
     use App\Orchid\Screens\Brand\BrandListScreen;
+    use App\Orchid\Screens\Product\CodeCompareListScreen;
     use App\Orchid\Screens\Product\ProductListScreen;
     use App\Orchid\Screens\Role\RoleEditScreen;
     use App\Orchid\Screens\Role\RoleListScreen;
@@ -23,17 +24,26 @@ declare(strict_types=1);
     |
     */
 
+// Platform -> Products -> Code compare
+Route::screen('/products/code_compare', CodeCompareListScreen::class)
+    ->name('platform.products.code_compare')
+    ->breadcrumbs(fn (Trail $trail) => $trail
+        ->parent('platform.products')
+        ->push('Сопоставление кодов', route('platform.products.code_compare')));
+
 // Platform -> Products
 Route::screen('/products', ProductListScreen::class)
     ->name('platform.products')
     ->breadcrumbs(fn (Trail $trail) => $trail
         ->push('Список товаров', route('platform.products')));
 
-// Platform -> brands
+// Platform -> Brands
 Route::screen('/brands', BrandListScreen::class)
     ->name('platform.brands')
     ->breadcrumbs(fn (Trail $trail) => $trail
         ->push('Список брендов', route('platform.brands')));
+
+
 
 
 // Platform -> Profile

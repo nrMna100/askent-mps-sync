@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Orchid\Screens\Product;
 
+use App\Models\CodeCompare;
 use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Orchid\Screen\Action;
 use Orchid\Screen\Actions\Button;
+use Orchid\Screen\Actions\Link;
 use Orchid\Screen\Actions\ModalToggle;
 use Orchid\Screen\Components\Cells\Boolean;
 use Orchid\Screen\Components\Cells\Currency;
@@ -54,6 +56,9 @@ class ProductListScreen extends Screen
     public function commandBar(): iterable
     {
         return [
+            Link::make('Сопоставление кодов')
+                ->icon('arrow-left-right')
+                ->route('platform.products.code_compare'),
             ModalToggle::make('Импорт')
                 ->modal('importModal')
                 ->icon('cloud-upload')
@@ -155,6 +160,21 @@ class ProductListScreen extends Screen
 									<tr>
 										<td>mp_available</td>
 										<td>Наличие (0, 1)</td>
+										<td>Нет</td>
+									</tr>
+									<tr>
+										<td>ozon_code</td>
+										<td>Код товара для Ozon</td>
+										<td>Нет</td>
+									</tr>
+									<tr>
+										<td>wb_code</td>
+										<td>Код товара для WildBerries</td>
+										<td>Нет</td>
+									</tr>
+									<tr>
+										<td>yandex_code</td>
+										<td>Код товара для Yandex.Market</td>
 										<td>Нет</td>
 									</tr>
 								</tbody>
@@ -290,6 +310,9 @@ class ProductListScreen extends Screen
                 $min_price_index = array_search('min_price', $headers);
                 $discount_index = array_search('discount', $headers);
                 $mp_available_index = array_search('mp_available', $headers);
+                $ozon_code_index = array_search('ozon_code', $headers);
+                $wb_code_index = array_search('wb_code', $headers);
+                $yandex_code_index = array_search('yandex_code', $headers);
 
 
                 foreach ($rows as $row) {
@@ -309,8 +332,11 @@ class ProductListScreen extends Screen
                         $discount       = (float)preg_replace("/[^0-9\.]/", '', $row[$discount_index]);
                         $mp_available   = (boolean)preg_replace("/[^0-9\.]/", '', $row[$mp_available_index]);
 
-                        $product = Product::where('barcode', $barcode)
-                            ->firstOrNew();
+                        $ozon_code      = $ozon_code_index && $row[$ozon_code_index] ? preg_replace("/^[a-zа-яё\d]{1}[a-zа-яё\d\s]*[a-zа-яё\d]{1}$/i", '', $row[$ozon_code_index]) : null;
+                        $wb_code        = $wb_code_index && $row[$wb_code_index] ? preg_replace("/^[a-zа-яё\d]{1}[a-zа-яё\d\s]*[a-zа-яё\d]{1}$/i", '', $row[$wb_code_index]) : null;
+                        $yandex_code    = $yandex_code_index && $row[$yandex_code_index] ? preg_replace("/^[a-zа-яё\d]{1}[a-zа-яё\d\s]*[a-zа-яё\d]{1}$/i", '', $row[$yandex_code_index]) : null;
+
+                        $product = Product::where('barcode', $barcode)->firstOrNew();
                         $product->fill([
                             'brand_id'      => $brand_id,
                             'barcode'       => $barcode,
@@ -324,6 +350,14 @@ class ProductListScreen extends Screen
                             'discount'      => $discount,
                             'mp_available'  => $mp_available,
                         ])->save();
+
+                        $code_compare = CodeCompare::where('product_id', $product->id)->firstOrNew();
+                        $code_compare->product_id = $product->id;
+                        $code_compare->product_code = $code;
+                        if ($ozon_code) $code_compare->ozon = $ozon_code;
+                        if ($wb_code) $code_compare->wb = $wb_code;
+                        if ($yandex_code) $code_compare->yandex = $yandex_code;
+                        $code_compare->save();
 
                         $processed++;
                     }
