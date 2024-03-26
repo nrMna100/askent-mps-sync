@@ -166,7 +166,7 @@ class ProductListScreen extends Screen
                 ->applyButton('Запустить')
                 ->withoutCloseButton(),
             Layout::table('products', [
-                TD::make('mp_available', 'Наличие 231321321321')->usingComponent(Boolean::class)
+                TD::make('mp_available', 'Наличие')->usingComponent(Boolean::class)
                     ->width(100),
                 TD::make('barcode', 'Артикул')
                     ->width(150),
