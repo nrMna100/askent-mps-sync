@@ -34,6 +34,10 @@ class PlatformProvider extends OrchidServiceProvider
     public function menu(): array
     {
         return [
+            Menu::make('Список заказов')
+                ->icon('cart-check')
+                ->route('platform.orders'),
+
             Menu::make('Список товаров')
                 ->icon('boxes')
                 ->route(config('platform.index')),

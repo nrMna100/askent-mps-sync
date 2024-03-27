@@ -2,7 +2,6 @@
 
 	namespace App\Helpers;
 
-	use App\Models\YandexMarketProduct;
     use Illuminate\Support\Facades\Http;
     use JetBrains\PhpStorm\NoReturn;
 

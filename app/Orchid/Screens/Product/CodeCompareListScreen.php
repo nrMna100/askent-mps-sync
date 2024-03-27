@@ -2,7 +2,6 @@
 
 namespace App\Orchid\Screens\Product;
 
-use App\Models\Brand;
 use App\Models\CodeCompare;
 use Illuminate\Http\Request;
 use Orchid\Screen\Action;

@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
     use App\Orchid\Screens\Brand\BrandListScreen;
+    use App\Orchid\Screens\Order\OrderListScreen;
+    use App\Orchid\Screens\Order\OrderSourcesListScreen;
     use App\Orchid\Screens\Product\CodeCompareListScreen;
     use App\Orchid\Screens\Product\ProductListScreen;
     use App\Orchid\Screens\Role\RoleEditScreen;
@@ -23,6 +25,19 @@ declare(strict_types=1);
     | contains the need "dashboard" middleware group. Now create something great!
     |
     */
+
+// Platform -> Orders -> Sources
+Route::screen('/orders/sources', OrderSourcesListScreen::class)
+    ->name('platform.orders.sources')
+    ->breadcrumbs(fn (Trail $trail) => $trail
+        ->parent('platform.orders')
+        ->push('Список источников заказов', route('platform.orders.sources')));
+
+// Platform -> Orders
+Route::screen('/orders', OrderListScreen::class)
+    ->name('platform.orders')
+    ->breadcrumbs(fn (Trail $trail) => $trail
+        ->push('Список заказов', route('platform.orders')));
 
 // Platform -> Products -> Code compare
 Route::screen('/products/code_compare', CodeCompareListScreen::class)

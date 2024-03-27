@@ -11,7 +11,6 @@ use Orchid\Screen\Actions\ModalToggle;
 use Orchid\Screen\Fields\Input;
 use Orchid\Screen\Screen;
 use Orchid\Screen\TD;
-use Orchid\Support\Color;
 use Orchid\Support\Facades\Alert;
 use Orchid\Support\Facades\Layout;
 
@@ -99,7 +98,7 @@ class BrandListScreen extends Screen
                                 'id' => $brand->id
                             ]);
                         $actions[] = Button::make('Удалить')
-                            ->method('brandDelete')
+                            ->method('deleteSource')
                             ->icon('trash')
                             ->parameters([
                                 'id' => $brand->id
@@ -143,7 +142,7 @@ class BrandListScreen extends Screen
         }
     }
 
-    public function brandDelete(Request $request):void
+    public function deleteSource(Request $request):void
     {
         if ($request->id) {
             Brand::find($request->id)->delete();
