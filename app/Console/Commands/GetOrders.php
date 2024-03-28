@@ -2,9 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Helpers\OzonHelper;
 use App\Helpers\WildberriesHelper;
+use App\Helpers\YandexMarketHelper;
 use App\Models\OrderSource;
-use Carbon\Carbon;
 use Illuminate\Console\Command;
 
 class GetOrders extends Command
@@ -33,6 +34,26 @@ class GetOrders extends Command
         foreach ($sources as $source) {
             if ($source->name === 'WildBerries') {
                 $helper = new WildberriesHelper($source->token);
+                $orders = $helper->getOrders();
+
+                if ($orders) {
+                    foreach ($orders as $order) {
+                        $helper->processOrder($order);
+                    }
+                }
+            }
+            if ($source->name === 'Яндекс.Маркет') {
+                $helper = new YandexMarketHelper($source->token, $source->login);
+                $orders = $helper->getOrders();
+
+                if ($orders) {
+                    foreach ($orders as $order) {
+                        $helper->processOrder($order);
+                    }
+                }
+            }
+            if ($source->name === 'Ozon') {
+                $helper = new OzonHelper($source->token, $source->login);
                 $orders = $helper->getOrders();
 
                 if ($orders) {

@@ -17,8 +17,10 @@ return new class extends Migration
             $table->string('status')->nullable();
             $table->dateTime('external_created_at')->nullable();
             $table->decimal('total', 10)->nullable();
-            $table->string('product_barcode');
+            $table->string('product_barcode')->nullable();
+            $table->string('product_sku')->nullable();
             $table->string('source');
+            $table->json('payload');
             $table->timestamps();
         });
     }

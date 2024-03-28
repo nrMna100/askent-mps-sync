@@ -16,7 +16,6 @@
 
         public function __construct(string $token)
         {
-            //$this->token = 'eyJhbGciOiJFUzI1NiIsImtpZCI6IjIwMjQwMjI2djEiLCJ0eXAiOiJKV1QifQ.eyJlbnQiOjEsImV4cCI6MTcyNjY4ODY5NSwiaWQiOiI2MzVlMGJmMy1mNTBlLTRmN2ItOGM2ZS1jMjVmZWQ4MjQ4MzgiLCJpaWQiOjI2NTExNjU4LCJvaWQiOjQ2NzQ0NywicmVmIjpmYWxzZSwicyI6NjIsInNpZCI6ImQ4Yzk1NmQ4LWRhMzItNDhkYy1iNTQ5LTA1OGIwNjIyYjczNCIsInQiOmZhbHNlLCJ1aWQiOjI2NTExNjU4fQ.GBv4khINm7csdpj9MU-klmUdWFrzFjD5WRxj1w-VgH2-aqdsh86deaxOCajtMdawnhai3R73ls-Tzoq3ISu-aA';
             $this->token = $token;
             $this->suppliers_endpoint = 'https://suppliers-api.wildberries.ru';
             $this->statistics_endpoint = 'https://statistics-api.wildberries.ru';
@@ -34,7 +33,7 @@
             $headers = [
                 'Authorization' => $this->token
             ];
-            $from = $date_from ?? Carbon::now()->subMinutes(5555)->toIso8601String();
+            $from = $date_from ?? Carbon::now()->subMinutes(5)->toIso8601String();
             $request = new Request('GET', "{$this->statistics_endpoint}/api/v1/supplier/orders?dateFrom={$from}", $headers);
             $response = $client->sendAsync($request)->wait();
 
@@ -45,16 +44,23 @@
             return null;
         }
 
+        /**
+         * Process order
+         *
+         * @param object $order
+         * @return void
+         */
         public function processOrder(object $order):void
         {
             if (!Order::where('source', 'WildBerries')->where('external_id', $order->nmId)->exists()) {
                 $o = new Order();
                 $o->fill([
-                    'external_id' => $order->nmId,
-                    'external_created_at' => Carbon::parse($order->date),
-                    'total' => $order->finishedPrice,
-                    'product_barcode' => $order->barcode,
-                    'source' => 'WildBerries'
+                    'external_id'           => $order->nmId,
+                    'external_created_at'   => Carbon::parse($order->date),
+                    'total'                 => $order->finishedPrice,
+                    'product_barcode'       => $order->barcode,
+                    'source'                => 'WildBerries',
+                    'payload'               => json_encode($order)
                 ]);
                 $o->save();
             }

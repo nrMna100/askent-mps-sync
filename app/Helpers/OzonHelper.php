@@ -2,7 +2,89 @@
 
 	namespace App\Helpers;
 
-	class OzonHelper
-	{
+	use App\Models\Order;
+    use Carbon\Carbon;
+    use GuzzleHttp\Client;
+    use GuzzleHttp\Psr7\Request;
 
+    class OzonHelper
+	{
+        private string $client_id;
+        private string $endpoint;
+        private string $token;
+
+        public function __construct(string $token, string $client_id)
+        {
+            $this->client_id = $client_id;
+            $this->token = $token;
+            $this->endpoint = 'https://api-seller.ozon.ru';
+        }
+
+        /**
+         * Get orders for period
+         *
+         * @param string|null $date_from
+         * @return array|null
+         */
+        public function getOrders(string $date_from = null):?array
+        {
+            $client = new Client();
+            $headers = [
+                'Api-Key'       => $this->token,
+                'Client-Id'     => $this->client_id,
+                'Content-Type'  => 'application/json'
+            ];
+            $from = $date_from ?? Carbon::now()->subMinutes(5)->toIso8601String();
+            $to = Carbon::now()->toIso8601String();
+            $body = json_encode([
+                'dir' => 'ASC',
+                'filter' => [
+                    'cutoff_from' => $from,
+                    'cutoff_to' => $to,
+                    'delivery_method_id' => [],
+                    'provider_id' => [],
+                    'warehouse_id' => []
+                ],
+                'limit' => 100,
+                'offset' => 0,
+                'with' => [
+                    'analytics_data' => true,
+                    'barcodes' => true,
+                    'financial_data' => true,
+                    'translit' => true
+                ]
+            ]);
+
+            $request = new Request('GET', "{$this->endpoint}/v3/posting/fbs/unfulfilled/list", $headers, $body);
+            $response = $client->sendAsync($request)->wait();
+
+            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
+                return json_decode($response->getBody()?->result?->postings);
+            }
+
+            return null;
+        }
+
+        /**
+         * Process order
+         *
+         * @param object $order
+         * @return void
+         */
+        public function processOrder(object $order):void
+        {
+            if (!Order::where('source', 'Ozon')->where('external_id', $order->order_id)->exists()) {
+                $o = new Order();
+                $o->fill([
+                    'external_id'           => $order->order_id,
+                    'status'                => $order->status,
+                    'external_created_at'   => Carbon::parse($order->in_process_at),
+                    'total'                 => $order->products[0]?->price,
+                    'product_sku'           => $order->products[0]?->offer_id,
+                    'source'                => 'Ozon',
+                    'payload'               => json_encode($order)
+                ]);
+                $o->save();
+            }
+        }
 	}

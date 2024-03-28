@@ -24,6 +24,8 @@ class Order extends Model
         'total',
         'product_barcode',
         'source',
+        'payload',
+        'product_sku'
     ];
 
     /**
