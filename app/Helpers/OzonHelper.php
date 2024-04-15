@@ -55,7 +55,7 @@
                 ]
             ]);
 
-            $request = new Request('GET', "{$this->endpoint}/v3/posting/fbs/unfulfilled/list", $headers, $body);
+            $request = new Request('POST', "{$this->endpoint}/v3/posting/fbs/unfulfilled/list", $headers, $body);
             $response = $client->sendAsync($request)->wait();
 
             if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
