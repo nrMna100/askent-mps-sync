@@ -20,8 +20,8 @@ class Product extends Model
      */
     protected $fillable = [
         'barcode',
+        'sku',
         'brand_id',
-        'code',
         'category',
         'type',
         'gender',
@@ -29,6 +29,7 @@ class Product extends Model
         'min_price',
         'discount',
         'mp_available',
+        'image'
     ];
 
     /**
@@ -60,7 +61,18 @@ class Product extends Model
      *
      * @return HasOne
      */
-    public function brand() {
+    public function brand()
+    {
         return $this->hasOne(Brand::class, 'id', 'brand_id');
+    }
+
+    /**
+     * Return linked code compares
+     *
+     * @return HasOne
+     */
+    public function code()
+    {
+        return $this->hasOne(CodeCompare::class, 'product_id', 'id');
     }
 }

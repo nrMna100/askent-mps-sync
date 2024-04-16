@@ -57,24 +57,51 @@ class CodeCompareListScreen extends Screen
         return [
             Layout::modal('updateCodeModal', [
                 Layout::rows([
-                    Input::make('code.product_code')
-                        ->title('Код товара'),
-                    Input::make('code.ozon')
-                        ->title('Код для Ozon'),
-                    Input::make('code.wb')
-                        ->title('Код для WildBerries'),
-                    Input::make('code.yandex')
-                        ->title('Код для Yandex.market'),
+                    Input::make('code.product_barcode')
+                        ->title('Артикул'),
+                    Input::make('code.ozon_barcode')
+                        ->title('Ozon (артикул)'),
+                    Input::make('code.ozon_sku')
+                        ->title('Ozon (код)'),
+                    Input::make('code.wb_barcode')
+                        ->title('WildBerries (артикул)'),
+                    Input::make('code.wb_sku')
+                        ->title('WildBerries (код)'),
+                    Input::make('code.yandex_barcode')
+                        ->title('Yandex.market (артикул)'),
+                    Input::make('code.yandex_sku')
+                        ->title('Yandex.market (код)'),
                 ])
             ])
                 ->title('Добавление бренда')
                 ->applyButton('Сохранить')
                 ->async('asyncGetCode'),
             Layout::table('codes', [
-                TD::make('product_code', 'Код товара'),
-                TD::make('ozon', 'Код для Ozon'),
-                TD::make('wb', 'Код для WildBerries'),
-                TD::make('yandex', 'Код для Yandex.market'),
+                TD::make('product_barcode', 'Код товара'),
+                TD::make('ozon_barcode', 'Ozon')
+                    ->render(function ($code){
+                        $ozon = "<span class='mb-0 text-capitalize'>{$code->ozon_barcode}";
+                        if ($code->ozon_sku) $ozon .= "<span class='text-muted d-block'>{$code->ozon_sku}</span>";
+                        $ozon .= "</span>";
+
+                        return $ozon;
+                    }),
+                TD::make('wb_barcode', 'WildBerries')
+                    ->render(function ($code){
+                        $wb = "<span class='mb-0 text-capitalize'>{$code->wb_barcode}";
+                        if ($code->wb_sku) $wb .= "<span class='text-muted d-block'>{$code->wb_sku}</span>";
+                        $wb .= "</span>";
+
+                        return $wb;
+                    }),
+                TD::make('yandex_barcode', 'Yandex.market')
+                    ->render(function ($code){
+                        $yandex = "<span class='mb-0 text-capitalize'>{$code->yandex_barcode}";
+                        if ($code->yandex_sku) $yandex .= "<span class='text-muted d-block'>{$code->yandex_sku}</span>";
+                        $yandex .= "</span>";
+
+                        return $yandex;
+                    }),
                 TD::make('actions', 'Действия')
                     ->render(function ($code) {
                         $actions[] = ModalToggle::make('Отредактировать')
@@ -102,10 +129,13 @@ class CodeCompareListScreen extends Screen
         if ($code) {
             return [
                 'code' => [
-                    'product_code' => $code->product_code,
-                    'ozon' => $code->ozon,
-                    'wb' => $code->wb,
-                    'yandex' => $code->yandex,
+                    'product_barcode' => $code->product_barcode,
+                    'ozon_barcode' => $code->ozon_barcode,
+                    'ozon_sku' => $code->ozon_sku,
+                    'wb_barcode' => $code->wb_barcode,
+                    'wb_sku' => $code->wb_sku,
+                    'yandex_barcode' => $code->yandex_barcode,
+                    'yandex_sku' => $code->yandex_sku,
                 ]
             ];
         }

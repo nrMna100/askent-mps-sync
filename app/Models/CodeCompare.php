@@ -20,10 +20,13 @@ class CodeCompare extends Model
      */
     protected $fillable = [
         'product_id',
-        'product_code',
-        'ozon',
-        'wb',
-        'yandex'
+        'product_barcode',
+        'ozon_barcode',
+        'ozon_sku',
+        'wb_barcode',
+        'wb_sku',
+        'yandex_barcode',
+        'yandex_sku'
     ];
 
     /**
@@ -31,7 +34,7 @@ class CodeCompare extends Model
      */
     protected $allowedFilters = [
         'category' => Where::class,
-        'code' => Like::class,
+        'barcode' => Like::class,
         'name' => Like::class,
         'price' => WhereMaxMin::class,
         'min_price' => WhereMaxMin::class,
@@ -42,7 +45,7 @@ class CodeCompare extends Model
      * @var array
      */
     protected $allowedSorts = [
-        'code',
+        'barcode',
         'category',
         'name',
         'price',
