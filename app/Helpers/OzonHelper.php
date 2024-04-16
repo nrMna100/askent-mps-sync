@@ -59,7 +59,8 @@
             $response = $client->sendAsync($request)->wait();
 
             if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
-                return json_decode($response->getBody()?->result?->postings);
+
+                return json_decode($response->getBody()->getContents())?->result?->postings;
             }
 
             return null;
