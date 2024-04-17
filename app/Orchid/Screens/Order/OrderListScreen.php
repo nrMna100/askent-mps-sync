@@ -23,7 +23,7 @@ class OrderListScreen extends Screen
     public function query(): iterable
     {
         return [
-            'orders' => Order::paginate(20)
+            'orders' => Order::defaultSort('external_created_at', 'DESC')->paginate(20)
         ];
     }
 

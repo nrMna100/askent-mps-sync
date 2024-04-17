@@ -38,7 +38,7 @@
          */
         public function run(Builder $builder): Builder
         {
-            $product_id = CodeCompare::where('wb_sku', $this->request->get('wb_sku'))->first()->product_id;
+            $product_id = CodeCompare::where('wb_sku', $this->request->get('wb_sku'))->first()?->product_id;
             return $builder->where('id', $product_id);
         }
 

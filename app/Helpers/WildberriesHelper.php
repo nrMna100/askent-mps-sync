@@ -102,6 +102,23 @@
             return null;
         }
 
+        public function getProducts():?array
+        {
+            $client = new Client();
+            $headers = [
+                'Authorization' => $this->token
+            ];
+
+            $request = new Request('GET', "{$this->discounts_prices_endpoint}/api/v2/list/goods/filter?limit=1000", $headers);
+            $response = $client->sendAsync($request)->wait();
+
+            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
+                return json_decode($response->getBody()->getContents())?->data?->listGoods;
+            }
+
+            return null;
+        }
+
         /**
          * Process order
          *
