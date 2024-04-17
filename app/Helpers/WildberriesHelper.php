@@ -10,6 +10,7 @@
     class WildberriesHelper
 	{
 
+        private string $discounts_prices_endpoint;
         private string $suppliers_endpoint;
         private string $statistics_endpoint;
         private string $token;
@@ -17,6 +18,7 @@
         public function __construct(string $token)
         {
             $this->token = $token;
+            $this->discounts_prices_endpoint = 'https://discounts-prices-api.wb.ru';
             $this->suppliers_endpoint = 'https://suppliers-api.wildberries.ru';
             $this->statistics_endpoint = 'https://statistics-api.wildberries.ru';
         }
@@ -45,6 +47,62 @@
         }
 
         /**
+         * Get product info
+         *
+         * @param string $wb_barcode
+         * @return object|null
+         */
+        public function getProductInfo(string $wb_barcode):?object {
+            $client = new Client();
+            $headers = [
+                'Authorization' => $this->token
+            ];
+            $body = json_encode([
+                'settings' => [
+                    'cursor' => [
+                        'limit' => 1
+                    ],
+                    'filter' => [
+                        'textSearch' => $wb_barcode,
+                        'withPhoto' => -1
+                    ]
+                ]
+            ]);
+
+            $request = new Request('POST', "{$this->suppliers_endpoint}/content/v2/get/cards/list", $headers, $body);
+            $response = $client->sendAsync($request)->wait();
+
+            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
+                return json_decode($response->getBody()->getContents())?->cards[0];
+            }
+
+            return null;
+        }
+
+        /**
+         * Get product prices and discounts
+         *
+         * @param string $wb_sku
+         * @return object|null
+         */
+        public function getProductPrices(string $wb_sku):?object
+        {
+            $client = new Client();
+            $headers = [
+                'Authorization' => $this->token
+            ];
+
+            $request = new Request('GET', "{$this->discounts_prices_endpoint}/api/v2/list/goods/filter?limit=1&filterNmID={$wb_sku}", $headers);
+            $response = $client->sendAsync($request)->wait();
+
+            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
+                return json_decode($response->getBody()->getContents())?->data?->listGoods[0];
+            }
+
+            return null;
+        }
+
+        /**
          * Process order
          *
          * @param object $order
@@ -58,7 +116,8 @@
                     'external_id'           => $order->nmId,
                     'external_created_at'   => Carbon::parse($order->date),
                     'total'                 => $order->finishedPrice,
-                    'product_barcode'       => $order->barcode,
+                    'product_barcode'       => $order->supplierArticle,
+                    'product_sku'           => $order->nmId,
                     'source'                => 'WildBerries',
                     'payload'               => json_encode($order)
                 ]);
@@ -66,53 +125,37 @@
             }
         }
 
-        public function refreshItem():bool
+        /**
+         * Update product price and discount
+         *
+         * @param string $wb_sku
+         * @param int $price
+         * @param int $discount
+         * @return bool
+         */
+        public function setProductPrice(int $wb_sku, int $price, int $discount = 0):bool
         {
             $client = new Client();
             $headers = [
-                'Authorization' => $this->token,
-                'Content-Type' => 'application/json'
+                'Authorization' => $this->token
             ];
             $body = json_encode([
-                'sort' => [
-                    'cursor' => [
-                        'limit' => 1000
-                    ],
-                    'filter' => [
-                        'withPhoto' => -1
+                'data' => [
+                    [
+                        'nmID'      => $wb_sku,
+                        'price'     => $price,
+                        'discount'  => $discount
                     ]
                 ]
             ]);
 
-            $request = new Request('POST', "{$this->suppliers_endpoint}/content/v1/cards/cursor/list", $headers, $body);
-            $res = $client->sendAsync($request)->wait();
-            $data = json_decode($res->getBody());
-            dd($data->data->cards[0]);
+            $request = new Request('POST', "{$this->discounts_prices_endpoint}/api/v2/upload/task", $headers, $body);
+            $response = $client->sendAsync($request)->wait();
 
-            if ( empty($response['data']['cards']) ) return false;
-
-            foreach($response['data']['cards'] as $card) {
-                $sku = $card['sizes'][0]['skus'][0];
-                if ( count($card['sizes']) > 1 ) {
-                    foreach($card['sizes'] as $size) {
-                        if ( str_starts_with($size['skus'][0], '2') ) $sku = $size['skus'][0];
-                    }
-                }
-                if ( empty($sku) || empty($card['nmID']) ) continue;
-
-                $item = WbItem::where('unique_id', $card['nmID'])->firstOrCreate();
-                $item_data = [
-                    'unique_id' => $card['nmID'],
-                    'name' => isset($card['brand']) && isset($card['vendorCode']) ? $card['brand'].' '.$card['vendorCode'] : null,
-                    'brand' => $card['brand'] ?? null,
-                    'code' => $card['vendorCode'] ?? null,
-                    'category' => $card['object'] ?? null,
-                    'barcode' => $sku,
-                    'img' => isset($card['mediaFiles'][0]) ? str_replace('/big/','/tm/', $card['mediaFiles'][0]) : null,
-                ];
-                $item->fill($item_data)->save();
+            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
+                return true;
             }
 
-            return true;
+            return false;
         }
 	}

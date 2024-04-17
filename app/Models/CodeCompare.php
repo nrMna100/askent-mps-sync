@@ -61,4 +61,8 @@ class CodeCompare extends Model
     public function brand() {
         return $this->hasOne(Brand::class, 'id', 'brand_id');
     }
+
+    public function product() {
+        return $this->hasOne(Product::class, 'id', 'product_id');
+    }
 }

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Orchid\Filters\Product\ProductBarcodeFilter;
+use App\Orchid\Filters\Product\ProductSkuFilter;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Orchid\Filters\Filterable;
@@ -36,12 +38,8 @@ class Product extends Model
      * @var array
      */
     protected $allowedFilters = [
-        'category' => Where::class,
-        'code' => Like::class,
-        'name' => Like::class,
-        'price' => WhereMaxMin::class,
-        'min_price' => WhereMaxMin::class,
-        'discount' => WhereMaxMin::class,
+        'barcode' => ProductBarcodeFilter::class,
+        'sku' => ProductSkuFilter::class,
     ];
 
     /**
@@ -73,6 +71,11 @@ class Product extends Model
      */
     public function code()
     {
-        return $this->hasOne(CodeCompare::class, 'product_id', 'id');
+        return $this->hasOne(CodeCompare::class, 'product_id', 'id')->first();
+    }
+
+    public function prices()
+    {
+        return $this->hasOne(ProductPrice::class, 'product_id', 'id')->first();
     }
 }

@@ -4,12 +4,22 @@ declare(strict_types=1);
 
 namespace App\Orchid\Screens\Product;
 
+use App\Helpers\WildberriesHelper;
 use App\Models\CodeCompare;
+use App\Models\OrderSource;
 use App\Models\Product;
+use App\Models\ProductPrice;
+use App\Models\TechnodomOrder;
+use App\Orchid\Filters\Product\ProductBarcodeFilter;
+use App\Orchid\Filters\Product\ProductSkuFilter;
+use App\Orchid\Filters\Product\WbBarcodeFilter;
+use App\Orchid\Filters\Product\WbSkuFilter;
+use App\Orchid\Layouts\Product\ProductSelection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Orchid\Screen\Action;
 use Orchid\Screen\Actions\Button;
+use Orchid\Screen\Actions\DropDown;
 use Orchid\Screen\Actions\Link;
 use Orchid\Screen\Actions\ModalToggle;
 use Orchid\Screen\Components\Cells\Boolean;
@@ -35,7 +45,12 @@ class ProductListScreen extends Screen
     public function query(): iterable
     {
         return [
-            'products' => Product::filters()->paginate(20)
+            'products' => Product::filters([
+                ProductBarcodeFilter::class,
+                ProductSkuFilter::class,
+                WbBarcodeFilter::class,
+                WbSkuFilter::class
+            ])->paginate(20)
         ];
     }
 
@@ -58,14 +73,21 @@ class ProductListScreen extends Screen
             Link::make('Сопоставление кодов')
                 ->icon('arrow-left-right')
                 ->route('platform.products.code_compare'),
-            ModalToggle::make('Импорт')
-                ->modal('importModal')
-                ->icon('cloud-upload')
-                ->method('import'),
-            Button::make('Экспорт')
-                ->icon('cloud-download')
-                ->method('export')
-                ->rawClick(),
+            Link::make('Сопоставление цен')
+                ->icon('arrow-left-right')
+                ->route('platform.products.price_compare'),
+            DropDown::make()
+                ->icon('three-dots-vertical')
+                ->list([
+                    ModalToggle::make('Импорт')
+                        ->modal('importModal')
+                        ->icon('cloud-upload')
+                        ->method('import'),
+                    Button::make('Экспорт')
+                        ->icon('cloud-download')
+                        ->method('export')
+                        ->rawClick(),
+                ])
         ];
     }
 
@@ -204,6 +226,72 @@ class ProductListScreen extends Screen
                 ->title('Импорт товаров')
                 ->applyButton('Запустить')
                 ->withoutCloseButton(),
+            Layout::modal('PriceManageModal', [
+                Layout::rows([
+                    Input::make('product.wb_old_price')
+                        ->title('Wildberries')
+                        ->type('number')
+                        ->min(0)
+                        ->max(999999)
+                        ->step(1)
+                        ->help('Старая цена ₽'),
+                    Input::make('product.wb_discount')
+                        ->type('number')
+                        ->min(0)
+                        ->max(999999)
+                        ->step(1)
+                        ->help('Скидка %'),
+                    Input::make('product.wb_price')
+                        ->type('number')
+                        ->min(0)
+                        ->max(999999)
+                        ->step(1)
+                        ->help('Цена ₽'),
+                    Input::make('product.ozon_old_price')
+                        ->title('Ozon')
+                        ->type('number')
+                        ->min(0)
+                        ->max(999999)
+                        ->step(1)
+                        ->help('Старая цена ₽'),
+                    Input::make('product.ozon_discount')
+                        ->type('number')
+                        ->min(0)
+                        ->max(999999)
+                        ->step(1)
+                        ->help('Скидка %'),
+                    Input::make('product.ozon_price')
+                        ->type('number')
+                        ->min(0)
+                        ->max(999999)
+                        ->step(1)
+                        ->help('Цена ₽'),
+                    Input::make('product.ya_market_old_price')
+                        ->title('Yandex.market')
+                        ->type('number')
+                        ->min(0)
+                        ->max(999999)
+                        ->step(1)
+                        ->help('Старая цена ₽'),
+                    Input::make('product.ya_market_discount')
+                        ->type('number')
+                        ->min(0)
+                        ->max(999999)
+                        ->step(1)
+                        ->help('Скидка %'),
+                    Input::make('product.ya_market_price')
+                        ->type('number')
+                        ->min(0)
+                        ->max(999999)
+                        ->step(1)
+                        ->help('Цена ₽'),
+                ])
+            ])
+                ->title('Управление ценами')
+                ->applyButton('Обновить')
+                ->async('asyncGetProductPrices')
+                ->withoutCloseButton(),
+            ProductSelection::class,
             Layout::table('products', [
                 TD::make('mp_available', 'Наличие')->usingComponent(Boolean::class)
                     ->width(100),
@@ -247,7 +335,47 @@ class ProductListScreen extends Screen
                     ->render(function ($product) {
                         return (int)$product->discount . '%';
                     }),
+                TD::make('actions', 'Действия')
+                    ->render(function ($product) {
+                        return DropDown::make()
+                            ->icon('three-dots-vertical')
+                            ->list([
+                               ModalToggle::make('Управление ценами')
+                                   ->icon('cash')
+                                   ->modal('PriceManageModal')
+                                   ->parameters([
+                                       'id' => $product->id
+                                   ])
+                                   ->method('managePrice')
+                            ]);
+                    })
+                    ->width('100px')
+                    ->align(TD::ALIGN_RIGHT),
             ])
+        ];
+    }
+
+    /**
+     * Get product prices
+     *
+     * @param string $id
+     * @return array[]
+     */
+    public function asyncGetProductPrices(string $id):array
+    {
+        $price = Product::find($id)->prices();
+        return [
+            'product' => [
+                'wb_old_price' => $price?->wb_old_price,
+                'wb_discount' => $price?->wb_discount,
+                'wb_price' => $price?->wb_price,
+                'ozon_old_price' => $price?->ozon_old_price,
+                'ozon_discount' => $price?->ozon_discount,
+                'ozon_price' => $price?->ozon_price,
+                'ya_market_old_price' => $price?->ya_market_old_price,
+                'ya_market_discount' => $price?->ya_market_discount,
+                'ya_market_price' => $price?->ya_market_price,
+            ]
         ];
     }
 
@@ -422,5 +550,30 @@ class ProductListScreen extends Screen
                 Toast::success("Импорт успешно завершён. Обработано товаров - {$processed}");
             }
         }
+    }
+
+    /**
+     * Update product prices
+     *
+     * @param Request $request
+     * @return void
+     */
+    public function managePrice(Request $request):void
+    {
+        $product = Product::find($request->id);
+        $price = ProductPrice::where('product_id', $request->id)->firstOrNew();
+        $price->fill($request->product);
+        $price->product_id = $request->id;
+        $price->save();
+
+        $wb = OrderSource::where('name', 'WildBerries')->first();
+        if ($wb) {
+            $wb_helper = new WildberriesHelper($wb->token);
+            if ($product->code()?->wb_sku && isset($request->product['wb_price']) && isset($request->product['wb_discount'])) {
+                $wb_helper->setProductPrice((int)$product->code()->wb_sku, (int)$request->product['wb_old_price'], (int)$request->product['wb_discount']);
+            }
+        }
+
+        Alert::success('Цены успешно обновлены!');
     }
 }

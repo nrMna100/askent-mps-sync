@@ -6,6 +6,7 @@ declare(strict_types=1);
     use App\Orchid\Screens\Order\OrderListScreen;
     use App\Orchid\Screens\Order\OrderSourcesListScreen;
     use App\Orchid\Screens\Product\CodeCompareListScreen;
+    use App\Orchid\Screens\Product\PriceCompareListScreen;
     use App\Orchid\Screens\Product\ProductListScreen;
     use App\Orchid\Screens\Role\RoleEditScreen;
     use App\Orchid\Screens\Role\RoleListScreen;
@@ -44,7 +45,14 @@ Route::screen('/products/code_compare', CodeCompareListScreen::class)
     ->name('platform.products.code_compare')
     ->breadcrumbs(fn (Trail $trail) => $trail
         ->parent('platform.products')
-        ->push('Сопоставление кодов', route('platform.products.code_compare')));
+        ->push('Сопоставление артикулов', route('platform.products.code_compare')));
+
+// Platform -> Products -> Price compare
+    Route::screen('/products/price_compare', PriceCompareListScreen::class)
+        ->name('platform.products.price_compare')
+        ->breadcrumbs(fn (Trail $trail) => $trail
+            ->parent('platform.products')
+            ->push('Сопоставление цен', route('platform.products.price_compare')));
 
 // Platform -> Products
 Route::screen('/products', ProductListScreen::class)

@@ -77,7 +77,14 @@ class CodeCompareListScreen extends Screen
                 ->applyButton('Сохранить')
                 ->async('asyncGetCode'),
             Layout::table('codes', [
-                TD::make('product_barcode', 'Код товара'),
+                TD::make('product_barcode', 'Код товара')
+                    ->render(function ($code){
+                        $product_codes = "<span class='mb-0 text-capitalize'>{$code->product_barcode}";
+                        if ($code->product()->first()?->sku) $product_codes .= "<span class='text-muted d-block'>{$code->product()->first()?->sku}</span>";
+                        $product_codes .= "</span>";
+
+                        return $product_codes;
+                    }),
                 TD::make('ozon_barcode', 'Ozon')
                     ->render(function ($code){
                         $ozon = "<span class='mb-0 text-capitalize'>{$code->ozon_barcode}";
