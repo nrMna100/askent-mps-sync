@@ -93,8 +93,9 @@ class PriceCompareListScreen extends Screen
         ];
     }
 
-    private function priceFormat(string|int $price):string
+    private function priceFormat(string|int|null $price):?string
     {
-        return number_format($price, 0, '', ' ');
+        if ($price) return number_format($price, 0, '', ' ');
+        return null;
     }
 }
