@@ -148,7 +148,7 @@
         /**
          * Update product price and discount
          *
-         * @param string $wb_sku
+         * @param int $wb_sku
          * @param int $price
          * @param int $discount
          * @return bool
@@ -256,7 +256,7 @@
                     foreach ($stocks as $stock) {
                         $product = Product::where('sku', $stock->sku)->first();
                         if ($product) {
-                            $product_stocks = ProductStock::where('product_id', $product)->firstOrNew();
+                            $product_stocks = ProductStock::where('product_id', $product->id)->firstOrNew();
                             $product_stocks->wb_fbs = $stock->amount;
                             $product_stocks->product_id = $product->id;
                             $product_stocks->save();

@@ -32,5 +32,6 @@ class test extends Command
 
         $helper = new WildberriesHelper($source->token);
         $helper->syncFbsStocks();
+        $helper->syncFboStocks();
     }
 }
