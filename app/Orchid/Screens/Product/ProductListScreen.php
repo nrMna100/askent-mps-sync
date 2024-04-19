@@ -374,6 +374,21 @@ class ProductListScreen extends Screen
 
                         return $prices;
                     }),
+                TD::make('stock', 'FBS [ozon, wb, yandex]')
+                    ->width(260)
+                    ->render(function ($product) {
+                        $stocks_data = $product->stocks();
+                        $stocks = null;
+                        if ($stocks_data) {
+                            $stocks = $stocks_data->ozon_fbs ?? 0;
+                            $stocks .= $stocks_data->wb_fbs ? ', ' . $stocks_data->wb_fbs : ', 0';
+                            $stocks .= $stocks_data->yandex_market_fbs ? ', ' . $stocks_data->yandex_market_fbs : ', 0';
+                        } else {
+                            $stocks = '0, 0, 0';
+                        }
+
+                        return $stocks;
+                    }),
                 TD::make('min_price', 'РРЦ')
                     ->sort()
                     //->width(150)

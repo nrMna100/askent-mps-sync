@@ -31,6 +31,6 @@ class test extends Command
         $source = OrderSource::where('name', 'WildBerries')->first();
 
         $helper = new WildberriesHelper($source->token);
-        $helper->syncFboStocks();
+        $helper->syncFbsStocks();
     }
 }

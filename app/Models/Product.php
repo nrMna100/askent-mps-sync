@@ -71,8 +71,23 @@ class Product extends Model
         return $this->hasOne(CodeCompare::class, 'product_id', 'id')->first();
     }
 
+    /**
+     * Return linked prices
+     *
+     * @return Model|HasOne|object|null
+     */
     public function prices()
     {
         return $this->hasOne(ProductPrice::class, 'product_id', 'id')->first();
+    }
+
+    /**
+     * Return linked stocks
+     *
+     * @return Model|HasOne|object|null
+     */
+    public function stocks()
+    {
+        return $this->hasOne(ProductStock::class, 'product_id', 'id')->first();
     }
 }

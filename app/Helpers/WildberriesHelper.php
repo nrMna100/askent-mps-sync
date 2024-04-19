@@ -4,6 +4,7 @@
 
     use App\Models\CodeCompare;
     use App\Models\Order;
+    use App\Models\Product;
     use App\Models\ProductStock;
     use Carbon\Carbon;
     use GuzzleHttp\Client;
@@ -180,23 +181,6 @@
 
         public function syncFboStocks():void
         {
-            // FBS
-            /*
-            $barcodes = CodeCompare::where('wb_barcode', '!=', null)->pluck('wb_barcode');
-            $client = new Client();
-            $headers = [
-                'Authorization' => $this->token
-            ];
-            $body = json_encode(['skus' => json_encode($barcodes->toArray())]);
-            $request = new Request('POST', "{$this->suppliers_endpoint}/api/v3/stocks/162167", $headers, $body);
-            $response = $client->sendAsync($request)->wait();
-
-            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
-                //dd($response->getBody());
-            }
-            */
-
-            // FBO
             $client = new Client();
             $headers = [
                 'Authorization' => $this->token
@@ -247,6 +231,34 @@
                                 ];
                             }
 
+                            $product_stocks->save();
+                        }
+                    }
+                }
+            }
+        }
+
+        public function syncFbsStocks():void
+        {
+            $barcodes = Product::pluck('sku');
+            $client = new Client();
+            $headers = [
+                'Authorization' => $this->token,
+                'Content-Type' => 'application/json'
+            ];
+            $body = json_encode(['skus' => $barcodes->toArray()]);
+            $request = new Request('POST', "{$this->suppliers_endpoint}/api/v3/stocks/162167", $headers, $body);
+            $response = $client->sendAsync($request)->wait();
+
+            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
+                $stocks = json_decode($response->getBody()->getContents())?->stocks;
+                if ($stocks) {
+                    foreach ($stocks as $stock) {
+                        $product = Product::where('sku', $stock->sku)->first();
+                        if ($product) {
+                            $product_stocks = ProductStock::where('product_id', $product)->firstOrNew();
+                            $product_stocks->wb_fbs = $stock->amount;
+                            $product_stocks->product_id = $product->id;
                             $product_stocks->save();
                         }
                     }
