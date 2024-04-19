@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Helpers\OzonHelper;
 use App\Helpers\WildberriesHelper;
 use App\Models\CodeCompare;
 use App\Models\OrderSource;
@@ -33,7 +34,6 @@ class UpdateProductsFromMarketplace extends Command
             if ($source->name === 'WildBerries') {
                 $helper = new WildberriesHelper($source->token);
                 $products = $helper->getProducts();
-
                 foreach ($products as $product) {
                     $old_price = $product->sizes[0]->price;
                     $price = $product->sizes[0]->discountedPrice;
@@ -47,6 +47,34 @@ class UpdateProductsFromMarketplace extends Command
                                 'wb_price' => $price,
                                 'wb_discount' => round(($old_price - $price) * 100 / $old_price),
                                 'wb_old_price' => $old_price
+                            ])
+                            ->save();
+                    }
+                }
+
+                // Обновление FBO остатков
+                $helper->syncFboStocks();
+            }
+            if ($source->name === 'Ozon') {
+                $helper = new OzonHelper($source->token, $source->login);
+                $products = $helper->getProducts();
+
+                foreach ($products as $product) {
+                    $old_price = $product->price;
+                    $price = strlen($product->marketing_price) ? $product->marketing_price : $product->old_price;
+
+                    $code = CodeCompare::where('ozon_barcode', $product->offer_id)->first();
+                    if ($code?->product_id) {
+                        $code->fill([
+                            'ozon_sku' => $product->sku
+                        ])->save();
+                        $prices = ProductPrice::where('product_id', $code->product_id)->firstOrNew();
+                        $prices
+                            ->fill([
+                                'product_id' => $code->product_id,
+                                'ozon_price' => $price,
+                                'ozon_discount' => round(($old_price - $price) * 100 / $old_price),
+                                'ozon_old_price' => $old_price
                             ])
                             ->save();
                     }

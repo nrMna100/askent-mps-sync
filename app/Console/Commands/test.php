@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Helpers\WildberriesHelper;
+use App\Helpers\YandexMarketHelper;
 use App\Models\OrderSource;
 use Illuminate\Console\Command;
 
@@ -27,14 +28,9 @@ class test extends Command
      */
     public function handle()
     {
-        $source = OrderSource::first();
+        $source = OrderSource::where('name', 'WildBerries')->first();
 
         $helper = new WildberriesHelper($source->token);
-        //$product = $helper->getProductPrices('S.535.SV.vn');
-        $product = $helper->getProductPrices('69094090');
-
-        if ($product) {
-            dd($product);
-        }
+        $helper->syncFboStocks();
     }
 }

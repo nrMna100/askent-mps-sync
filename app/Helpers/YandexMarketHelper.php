@@ -6,8 +6,6 @@
     use Carbon\Carbon;
     use GuzzleHttp\Client;
     use GuzzleHttp\Psr7\Request;
-    use Illuminate\Support\Facades\Http;
-    use JetBrains\PhpStorm\NoReturn;
 
     class YandexMarketHelper
 	{
@@ -40,6 +38,22 @@
 
             if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
                 return json_decode($response->getBody()->getContents())?->orders;
+            }
+
+            return null;
+        }
+
+        public function getProducts():?array
+        {
+            $client = new Client();
+            $headers = [
+                'Authorization' => $this->token,
+            ];
+            $request = new Request('GET', "{$this->endpoint}/v2/campaigns/{$this->campaign}/offer-prices.json", $headers);
+            $response = $client->sendAsync($request)->wait();
+
+            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
+                return json_decode($response->getBody()->getContents());
             }
 
             return null;

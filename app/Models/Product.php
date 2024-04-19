@@ -7,9 +7,6 @@ use App\Orchid\Filters\Product\ProductSkuFilter;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Orchid\Filters\Filterable;
-use Orchid\Filters\Types\Like;
-use Orchid\Filters\Types\Where;
-use Orchid\Filters\Types\WhereMaxMin;
 use Orchid\Platform\Concerns\Sortable;
 use Orchid\Screen\AsSource;
 
@@ -61,7 +58,7 @@ class Product extends Model
      */
     public function brand()
     {
-        return $this->hasOne(Brand::class, 'id', 'brand_id');
+        return $this->hasOne(Brand::class, 'id', 'brand_id')->first();
     }
 
     /**

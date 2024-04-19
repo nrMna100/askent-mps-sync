@@ -48,7 +48,7 @@
             return [
                 Input::make('barcode')
                     ->value($this->request->get('barcode'))
-                    ->title('Артикул товара'),
+                    ->title($this->name()),
             ];
         }
 

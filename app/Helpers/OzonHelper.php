@@ -6,6 +6,7 @@
     use Carbon\Carbon;
     use GuzzleHttp\Client;
     use GuzzleHttp\Psr7\Request;
+    use http\Message\Body;
 
     class OzonHelper
 	{
@@ -61,6 +62,66 @@
             if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
 
                 return json_decode($response->getBody()->getContents())?->result?->postings;
+            }
+
+            return null;
+        }
+
+        /**
+         * Get products ids
+         *
+         * @return object|null
+         */
+        public function getProducts():?array
+        {
+            $client = new Client();
+            $headers = [
+                'Client-Id' => $this->client_id,
+                'Api-Key' => $this->token
+            ];
+            $body= json_encode([
+                'limit' => 1000
+            ]);
+
+            $request = new Request('POST', "{$this->endpoint}/v2/product/list", $headers, $body);
+            $response = $client->sendAsync($request)->wait();
+
+            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
+                $items = json_decode($response->getBody()->getContents())?->result?->items;
+                if ($items) {
+                    $ids = array_column($items, 'product_id');
+
+                    if ($ids) {
+                        return $this->getProductsInfo($ids);
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        /**
+         * Get products info
+         *
+         * @param array $products_ids
+         * @return array|null
+         */
+        public function getProductsInfo(array $products_ids):?array
+        {
+            $client = new Client();
+            $headers = [
+                'Client-Id' => $this->client_id,
+                'Api-Key' => $this->token
+            ];
+            $body= json_encode([
+                'product_id' => $products_ids
+            ]);
+
+            $request = new Request('POST', "{$this->endpoint}/v2/product/info/list", $headers, $body);
+            $response = $client->sendAsync($request)->wait();
+
+            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
+                return json_decode($response->getBody()->getContents())?->result?->items;
             }
 
             return null;

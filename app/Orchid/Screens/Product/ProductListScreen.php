@@ -10,10 +10,14 @@ use App\Models\OrderSource;
 use App\Models\Product;
 use App\Models\ProductPrice;
 use App\Models\TechnodomOrder;
+use App\Orchid\Filters\Product\OzonBarcodeFilter;
+use App\Orchid\Filters\Product\OzonSkuFilter;
 use App\Orchid\Filters\Product\ProductBarcodeFilter;
 use App\Orchid\Filters\Product\ProductSkuFilter;
 use App\Orchid\Filters\Product\WbBarcodeFilter;
 use App\Orchid\Filters\Product\WbSkuFilter;
+use App\Orchid\Filters\Product\YandexBarcodeFilter;
+use App\Orchid\Filters\Product\YandexSkuFilter;
 use App\Orchid\Layouts\Product\ProductSelection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -49,7 +53,11 @@ class ProductListScreen extends Screen
                 ProductBarcodeFilter::class,
                 ProductSkuFilter::class,
                 WbBarcodeFilter::class,
-                WbSkuFilter::class
+                WbSkuFilter::class,
+                OzonBarcodeFilter::class,
+                OzonSkuFilter::class,
+                YandexBarcodeFilter::class,
+                YandexSkuFilter::class
             ])->paginate(20)
         ];
     }
@@ -76,6 +84,9 @@ class ProductListScreen extends Screen
             Link::make('Сопоставление цен')
                 ->icon('arrow-left-right')
                 ->route('platform.products.price_compare'),
+            Link::make('Сопоставление остатков')
+                ->icon('arrow-left-right')
+                ->route('platform.products.stock_compare'),
             DropDown::make()
                 ->icon('three-dots-vertical')
                 ->list([
@@ -294,47 +305,87 @@ class ProductListScreen extends Screen
             ProductSelection::class,
             Layout::table('products', [
                 TD::make('mp_available', 'Наличие')->usingComponent(Boolean::class)
-                    ->width(100),
+                    ->width(100)
+                    ->defaultHidden(),
                 TD::make('image', 'Картинка')
                     ->render(function ($product) {
                         if ($product->image && $product->image !== 'NULL') {
                             return "<a href='{$product->image}' target='_blank'>
-                                      <img src='{$product->image}' height='30' alt='{$product->barcode}'>
+                                      <img src='{$product->image}' height='40' alt='{$product->barcode}'>
                                     </a>";
                         }
 
                         return null;
                     })
-                    ->width(100),
+                    ->width(80),
                 TD::make('barcode', 'Артикул')
-                    ->width(150),
+                    ->render(function ($product) {
+                        $product_codes = "<span class='mb-0 text-capitalize'>{$product->barcode}";
+                        if ($product->sku) $product_codes .= "<span class='text-muted d-block'>{$product->sku}</span>";
+                        $product_codes .= "</span>";
+
+                        return $product_codes;
+                    })
+                    ->width(220),
                 TD::make('brand_id', 'Бренд')
                     ->render(function ($product) {
-                        return '<span style="color:'.$product->brand()->first()?->color.'" class="fw-bold">'.$product->brand()->first()?->name.'</span>';
+                        return '<span style="color:'.$product->brand()?->color.'" class="fw-bold">'.$product->brand()->first()?->name.'</span>';
                     })
                     ->width(120),
                 TD::make('category', 'Категория')
                     ->sort()
-                    ->width(200),
+                    ->width(200)
+                    ->defaultHidden(),
                 TD::make('type', 'Тип')
                     ->sort()
-                    ->width(200),
+                    ->width(200)
+                    ->defaultHidden(),
                 TD::make('gender', 'Пол')
-                    ->width(150),
-                TD::make('price', 'Цена')
-                    ->sort()
                     ->width(150)
-                    ->usingComponent(Currency::class, decimals: 0, decimal_separator: ',', thousands_separator: ' ', after: '₽'),
+                    ->defaultHidden(),
+                TD::make('price', 'Цена [ozon, wb, yandex]')
+                    ->sort()
+                    ->width(260)
+                    ->render(function ($product) {
+                        $mp_prices = $product->prices();
+                        $prices = null;
+                        if ($product->min_price || $mp_prices->wb_price || $mp_prices->ozon_price || $mp_prices->yandex_market_price) {
+                            $prices .= '<span class="text-muted d-block">';
+                            $prices .= $this->priceFormat((int)$product->price) ?? '0';
+                            $prices .= ' [';
+                            $prices .= $mp_prices?->wb_old_price ? $this->priceFormat($mp_prices->wb_old_price) : 0;
+                            $prices .= ', ';
+                            $prices .= $mp_prices?->ozon_old_price ? $this->priceFormat($mp_prices->ozon_old_price) : 0 . ' | ';
+                            $prices .= ', ';
+                            $prices .= $mp_prices?->yandex_market_old_price ? $this->priceFormat($mp_prices->yandex_market_old_price) : 0;
+                            $prices .= ']';
+                            $prices .= '</span>';
+                        }
+                        $prices .= '<span class="mb-0 text-capitalize">';
+                        $prices .= $this->priceFormat((int)$product->min_price);
+                        $prices .= ' [';
+                        $prices .= $mp_prices?->wb_price ? $this->priceFormat($mp_prices->wb_price) : 0;
+                        $prices .= ', ';
+                        $prices .= $mp_prices?->ozon_price ? $this->priceFormat($mp_prices->ozon_price) : 0 . ' | ';
+                        $prices .= ', ';
+                        $prices .= $mp_prices?->yandex_market_price ? $this->priceFormat($mp_prices->yandex_market_price) : 0;
+                        $prices .= ']';
+                        $prices .= '</span>';
+
+                        return $prices;
+                    }),
                 TD::make('min_price', 'РРЦ')
                     ->sort()
-                    ->width(150)
-                    ->usingComponent(Currency::class, decimals: 0, decimal_separator: ',', thousands_separator: ' ', after: '₽'),
+                    //->width(150)
+                    ->usingComponent(Currency::class, decimals: 0, decimal_separator: ',', thousands_separator: ' ', after: '₽')
+                    ->defaultHidden(),
                 TD::make('discount', 'Скидка')
                     ->width(150)
                     ->sort()
                     ->render(function ($product) {
                         return (int)$product->discount . '%';
-                    }),
+                    })
+                    ->defaultHidden(),
                 TD::make('actions', 'Действия')
                     ->render(function ($product) {
                         return DropDown::make()
@@ -575,5 +626,11 @@ class ProductListScreen extends Screen
         }
 
         Alert::success('Цены успешно обновлены!');
+    }
+
+    private function priceFormat(string|int|null $price):?string
+    {
+        if ($price) return number_format($price, 0, '', ' ') . ' ₽';
+        return null;
     }
 }

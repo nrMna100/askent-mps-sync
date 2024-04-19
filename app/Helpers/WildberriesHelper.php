@@ -2,7 +2,9 @@
 
 	namespace App\Helpers;
 
+    use App\Models\CodeCompare;
     use App\Models\Order;
+    use App\Models\ProductStock;
     use Carbon\Carbon;
     use GuzzleHttp\Client;
     use GuzzleHttp\Psr7\Request;
@@ -174,5 +176,81 @@
             }
 
             return false;
+        }
+
+        public function syncFboStocks():void
+        {
+            // FBS
+            /*
+            $barcodes = CodeCompare::where('wb_barcode', '!=', null)->pluck('wb_barcode');
+            $client = new Client();
+            $headers = [
+                'Authorization' => $this->token
+            ];
+            $body = json_encode(['skus' => json_encode($barcodes->toArray())]);
+            $request = new Request('POST', "{$this->suppliers_endpoint}/api/v3/stocks/162167", $headers, $body);
+            $response = $client->sendAsync($request)->wait();
+
+            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
+                //dd($response->getBody());
+            }
+            */
+
+            // FBO
+            $client = new Client();
+            $headers = [
+                'Authorization' => $this->token
+            ];
+            $request = new Request('GET', "{$this->statistics_endpoint}/api/v1/supplier/stocks?dateFrom=2020-01-01", $headers);
+            $response = $client->sendAsync($request)->wait();
+
+            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
+                $stocks = json_decode($response->getBody()->getContents());
+
+                if ($stocks) {
+                    foreach ($stocks as $stock) {
+                        $product_id = CodeCompare::where('wb_sku', $stock->nmId)->first()?->product_id;
+
+                        if ($product_id) {
+                            $product_stocks = ProductStock::where('product_id', $product_id)->firstOrNew();
+
+                            if (isset($product_stocks->wb_fbo[$stock->nmId])) {
+                                $quantity           = $product_stocks->wb_fbo[$stock->nmId]['quantity'] ?? 0;
+                                $inWayToClient      = $product_stocks->wb_fbo[$stock->nmId]['inWayToClient'] ?? 0;
+                                $inWayFromClient    = $product_stocks->wb_fbo[$stock->nmId]['inWayFromClient'] ?? 0;
+
+                                $product_stocks->wb_fbo[$stock->nmId] = [
+                                    'warehouseName'     => $stock->warehouseName,
+                                    'supplierArticle'   => $stock->supplierArticle,
+                                    'quantity'          => $quantity + $stock->quantity,
+                                    'inWayToClient'     => $inWayToClient + $stock->inWayToClient,
+                                    'inWayFromClient'   => $inWayFromClient + $stock->inWayFromClient,
+                                    'Price'             => $stock->Price,
+                                    'Discount'          => $stock->Discount,
+                                    'lastChangeDate'    => $stock->lastChangeDate
+                                ];
+                            } else {
+                                $product_stocks->product_id = $product_id;
+                                $product_stocks->wb_fbo = [
+                                    [
+                                        $stock->nmId => [
+                                            'warehouseName'     => $stock->warehouseName,
+                                            'supplierArticle'   => $stock->supplierArticle,
+                                            'quantity'          => $stock->quantity,
+                                            'inWayToClient'     => $stock->inWayToClient,
+                                            'inWayFromClient'   => $stock->inWayFromClient,
+                                            'Price'             => $stock->Price,
+                                            'Discount'          => $stock->Discount,
+                                            'lastChangeDate'    => $stock->lastChangeDate
+                                        ]
+                                    ]
+                                ];
+                            }
+
+                            $product_stocks->save();
+                        }
+                    }
+                }
+            }
         }
 	}

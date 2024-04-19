@@ -1,0 +1,63 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Orchid\Filters\Filterable;
+use Orchid\Platform\Concerns\Sortable;
+use Orchid\Screen\AsSource;
+
+class ProductStock extends Model
+{
+    use AsSource, Filterable, Sortable;
+
+    /**
+     * @var array
+     */
+    protected $fillable = [
+        'product_id',
+        'wb_fbo',
+        'wb_fbs',
+        'ozon_fbo',
+        'ozon_fbs',
+        'yandex_market_fbo',
+        'yandex_market_fbs',
+        'sync_stocks',
+    ];
+
+    /**
+     * The attributes that should be cast to native types.
+     *
+     * @var array
+     */
+    protected $casts = [
+        'wb_fbo' => 'array',
+        'wb_fbs' => 'array',
+        'ozon_fbo' => 'array',
+        'ozon_fbs' => 'array',
+        'yandex_market_fbo' => 'array',
+        'yandex_market_fbs' => 'array',
+        'sync_stocks' => 'boolean'
+    ];
+
+    /**
+     * @var array
+     */
+    protected $allowedFilters = [];
+
+    /**
+     * @var array
+     */
+    protected $allowedSorts = [];
+
+    /**
+     * Get linked product
+     *
+     * @return Model|HasOne|object|null
+     */
+    public function product()
+    {
+        return $this->hasOne(Product::class, 'id', 'product_id')->first();
+    }
+}
