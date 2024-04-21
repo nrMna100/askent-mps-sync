@@ -74,7 +74,7 @@
                     'status'                => $order->status,
                     'external_created_at'   => Carbon::parse($order->creationDate),
                     'total'                 => $order->buyerItemsTotal,
-                    'product_sku'           => $order->items[0]->shopSku,
+                    'product_barcode'       => $order->items[0]?->shopSku,
                     'source'                => 'Яндекс.Маркет',
                     'payload'               => json_encode($order)
                 ]);

@@ -26,7 +26,7 @@
          */
         public function parameters(): array
         {
-            return ['yandex_market_barcode'];
+            return ['yandex_barcode'];
         }
 
         /**
@@ -38,7 +38,7 @@
          */
         public function run(Builder $builder): Builder
         {
-            $product_id = CodeCompare::where('yandex_market_barcode', $this->request->get('yandex_market_barcode'))->first()?->product_id;
+            $product_id = CodeCompare::where('yandex_barcode', $this->request->get('yandex_barcode'))->first()?->product_id;
             return $builder->where('id', $product_id);
         }
 
@@ -48,8 +48,8 @@
         public function display(): array
         {
             return [
-                Input::make('yandex_market_barcode')
-                    ->value($this->request->get('yandex_market_barcode'))
+                Input::make('yandex_barcode')
+                    ->value($this->request->get('yandex_barcode'))
                     ->title($this->name()),
             ];
         }
@@ -59,6 +59,6 @@
          */
         public function value(): string
         {
-            return $this->name().': '.$this->request->get('yandex_market_barcode');
+            return $this->name().': '.$this->request->get('yandex_barcode');
         }
 	}

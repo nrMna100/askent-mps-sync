@@ -7,6 +7,7 @@ use App\Helpers\WildberriesHelper;
 use App\Models\CodeCompare;
 use App\Models\OrderSource;
 use App\Models\ProductPrice;
+use App\Models\ProductStock;
 use Illuminate\Console\Command;
 
 class UpdateProductsFromMarketplace extends Command
@@ -54,12 +55,14 @@ class UpdateProductsFromMarketplace extends Command
 
                 // Обновление FBO остатков
                 $helper->syncFboStocks();
+                // Обновление FBS остатков
+                $helper->syncFbsStocks();
             }
             if ($source->name === 'Ozon') {
                 $helper = new OzonHelper($source->token, $source->login);
                 $products = $helper->getProducts();
-
                 foreach ($products as $product) {
+                    //dd($product);
                     $old_price = $product->price;
                     $price = strlen($product->marketing_price) ? $product->marketing_price : $product->old_price;
 
@@ -77,6 +80,11 @@ class UpdateProductsFromMarketplace extends Command
                                 'ozon_old_price' => $old_price
                             ])
                             ->save();
+                        $stocks = ProductStock::where('product_id', $code->product_id)->first();
+                        if ($stocks) {
+                            $stocks->ozon_fbs = $product->stocks->present;
+                            $stocks->save();
+                        }
                     }
                 }
             }

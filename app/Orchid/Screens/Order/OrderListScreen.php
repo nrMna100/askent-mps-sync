@@ -2,6 +2,7 @@
 
 namespace App\Orchid\Screens\Order;
 
+use App\Models\CodeCompare;
 use App\Models\Order;
 use Orchid\Screen\Action;
 use Orchid\Screen\Actions\Link;
@@ -12,6 +13,7 @@ use Orchid\Screen\Layouts\Modal;
 use Orchid\Screen\Screen;
 use Orchid\Screen\TD;
 use Orchid\Support\Facades\Layout;
+use ReflectionException;
 
 class OrderListScreen extends Screen
 {
@@ -55,6 +57,7 @@ class OrderListScreen extends Screen
      * The screen's layout elements.
      *
      * @return Layout[]|string[]
+     * @throws ReflectionException
      */
     public function layout(): iterable
     {
@@ -69,13 +72,35 @@ class OrderListScreen extends Screen
                 ->withoutApplyButton()
                 ->title('Информация о заказе'),
             Layout::table('orders', [
-                TD::make('external_id', 'ID заказа'),
+                TD::make('product', 'Товар')
+                    ->render(function ($order) {
+                        $codes = null;
+                        switch ($order->source) {
+                            case 'WildBerries':
+                                $codes = CodeCompare::where('wb_sku', $order->external_id)
+                                    ->first();
+                                break;
+                            case 'Ozon':
+                                $codes = CodeCompare::where('ozon_sku', $order->product_sku)
+                                ->first();
+                                break;
+                            case 'Яндекс.Маркет':
+                                $codes = CodeCompare::where('yandex_barcode', $order->product_barcode)
+                                    ->first();
+                                break;
+                        }
+                        if ($codes) {
+                            return $codes->product_barcode;
+                        }
+
+                        return null;
+                    }),
+                TD::make('external_id', 'ID заказа')
+                    ->defaultHidden(),
                 TD::make('status', 'Статус'),
                 TD::make('external_created_at', 'Создан'),
                 TD::make('total', 'Сумма')
                     ->usingComponent(Currency::class, decimals: 0, decimal_separator: ',', thousands_separator: ' ', after: '₽'),
-                TD::make('product_barcode', 'Barcode товара'),
-                TD::make('product_sku', 'Sku товара'),
                 TD::make('source', 'Источник'),
                 TD::make('payload', 'Данные заказа')
                     ->render(function ($order) {
