@@ -50,6 +50,33 @@
         }
 
         /**
+         * Get statuses list of orders
+         *
+         * @param array $orders_ids
+         * @return array|null
+         */
+        public function getOrdersStatuses(array $orders_ids):?array
+        {
+            $client = new Client();
+            $headers = [
+                'Authorization' => $this->token,
+                'Content-Type' => 'application/json'
+            ];
+            $body = json_encode([
+                'orders' => $orders_ids
+            ]);
+
+            $request = new Request('POST', "{$this->suppliers_endpoint}/api/v3/orders/status", $headers, $body);
+            $response = $client->sendAsync($request)->wait();
+
+            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
+                return json_decode($response->getBody()->getContents())?->orders;
+            }
+
+            return null;
+        }
+
+        /**
          * Get product info
          *
          * @param string $wb_barcode
@@ -105,6 +132,11 @@
             return null;
         }
 
+        /**
+         * Get product list
+         *
+         * @return array|null
+         */
         public function getProducts():?array
         {
             $client = new Client();
@@ -130,14 +162,13 @@
          */
         public function processOrder(object $order):void
         {
-            if (!Order::where('source', 'WildBerries')->where('external_id', $order->nmId)->exists()) {
+            if (!Order::where('source', 'WildBerries')->where('external_id', $order->id)->exists()) {
                 $o = new Order();
                 $o->fill([
-                    'external_id'           => $order->nmId,
-                    'external_created_at'   => Carbon::parse($order->date),
-                    'total'                 => $order->finishedPrice,
-                    'product_barcode'       => $order->supplierArticle,
-                    'product_sku'           => $order->nmId,
+                    'external_id'           => $order->id,
+                    'external_created_at'   => Carbon::parse($order->createdAt),
+                    'total'                 => $order->price,
+                    'product_sku'           => $order->skus[0],
                     'source'                => 'WildBerries',
                     'payload'               => json_encode($order)
                 ]);
@@ -153,7 +184,7 @@
          * @param int $discount
          * @return bool
          */
-        public function setProductPrice(int $wb_sku, int $price, int $discount = 0):bool
+        public function setPrice(int $wb_sku, int $price, int $discount = 0):bool
         {
             $client = new Client();
             $headers = [

@@ -3,15 +3,19 @@
 namespace App\Orchid\Screens\Product;
 
 use App\Models\CodeCompare;
+use App\Orchid\Filters\ProductCode\ProductCompareFilter;
+use App\Orchid\Layouts\ProductCode\ProductCodeSelection;
 use Illuminate\Http\Request;
 use Orchid\Screen\Action;
 use Orchid\Screen\Actions\DropDown;
 use Orchid\Screen\Actions\ModalToggle;
+use Orchid\Screen\Components\Cells\DateTimeSplit;
 use Orchid\Screen\Fields\Input;
 use Orchid\Screen\Screen;
 use Orchid\Screen\TD;
 use Orchid\Support\Facades\Alert;
 use Orchid\Support\Facades\Layout;
+use ReflectionException;
 
 class CodeCompareListScreen extends Screen
 {
@@ -23,7 +27,11 @@ class CodeCompareListScreen extends Screen
     public function query(): iterable
     {
         return [
-            'codes' => CodeCompare::paginate(20)
+            'codes' => CodeCompare::filters([
+                ProductCompareFilter::class
+            ])
+                ->defaultSort('updated_at', 'DESC')
+                ->paginate(20)
         ];
     }
 
@@ -51,6 +59,7 @@ class CodeCompareListScreen extends Screen
      * The screen's layout elements.
      *
      * @return Layout[]|string[]
+     * @throws ReflectionException
      */
     public function layout(): iterable
     {
@@ -76,6 +85,7 @@ class CodeCompareListScreen extends Screen
                 ->title('Добавление бренда')
                 ->applyButton('Сохранить')
                 ->async('asyncGetCode'),
+            ProductCodeSelection::class,
             Layout::table('codes', [
                 TD::make('product_barcode', 'Код товара')
                     ->render(function ($code){
@@ -109,6 +119,10 @@ class CodeCompareListScreen extends Screen
 
                         return $yandex;
                     }),
+                TD::make('updated_at', 'Дата обновления')
+                    ->usingComponent(DateTimeSplit::class)
+                    ->align(TD::ALIGN_RIGHT)
+                    ->width(200),
                 TD::make('actions', 'Действия')
                     ->render(function ($code) {
                         $actions[] = ModalToggle::make('Отредактировать')
@@ -123,7 +137,7 @@ class CodeCompareListScreen extends Screen
                             ->icon('three-dots-vertical')
                             ->list($actions);
                     })
-                    ->width('150px')
+                    ->width(150)
                     ->align(TD::ALIGN_RIGHT),
             ])
         ];

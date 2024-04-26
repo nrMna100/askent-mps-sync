@@ -44,12 +44,21 @@ class ProductStock extends Model
     /**
      * @var array
      */
-    protected $allowedFilters = [];
+    protected $allowedFilters = [
+
+    ];
 
     /**
      * @var array
      */
-    protected $allowedSorts = [];
+    protected $allowedSorts = [
+        'wb_fbo',
+        'wb_fbs',
+        'ozon_fbo',
+        'ozon_fbs',
+        'yandex_market_fbo',
+        'yandex_market_fbs',
+    ];
 
     /**
      * Get linked product

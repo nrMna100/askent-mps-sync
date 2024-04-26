@@ -4,11 +4,13 @@ namespace App\Console\Commands;
 
 use App\Helpers\OzonHelper;
 use App\Helpers\WildberriesHelper;
+use App\Helpers\YandexMarketHelper;
 use App\Models\CodeCompare;
 use App\Models\OrderSource;
 use App\Models\ProductPrice;
 use App\Models\ProductStock;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 class UpdateProductsFromMarketplace extends Command
 {
@@ -62,14 +64,14 @@ class UpdateProductsFromMarketplace extends Command
                 $helper = new OzonHelper($source->token, $source->login);
                 $products = $helper->getProducts();
                 foreach ($products as $product) {
-                    //dd($product);
                     $old_price = $product->price;
                     $price = strlen($product->marketing_price) ? $product->marketing_price : $product->old_price;
 
                     $code = CodeCompare::where('ozon_barcode', $product->offer_id)->first();
                     if ($code?->product_id) {
                         $code->fill([
-                            'ozon_sku' => $product->sku
+                            'ozon_sku' => $product->sku,
+                            'ozon_id' => $product->id
                         ])->save();
                         $prices = ProductPrice::where('product_id', $code->product_id)->firstOrNew();
                         $prices
@@ -88,6 +90,53 @@ class UpdateProductsFromMarketplace extends Command
                     }
                 }
             }
+            if ($source->name === 'Яндекс.Маркет') {
+                $helper = new YandexMarketHelper($source->token, $source->login);
+
+                DB::table('products')->orderBy('id')->chunk(500, function ($products) use ($helper) {
+                    $skus = $products->where('sku', '!=', '0')->pluck('sku')->toArray();
+                    $ya_products = $helper->getProducts($skus);
+                    if ($ya_products) {
+                        foreach ($ya_products as $product) {
+                            if (isset($product->shopSku)) {
+                                $codes = CodeCompare::where('yandex_sku', $product->shopSku)->first();
+                                if ($codes) {
+                                    if ($codes->product_id) {
+                                        $prices = ProductPrice::where('product_id', $codes->product_id)->first();
+                                        if ($prices) {
+                                            $prices->ya_market_price = $product->price;
+                                            $prices->save();
+                                        }
+                                        $stocks = ProductStock::where('product_id', $codes->product_id)->first();
+                                        if ($stocks) {
+                                            $ya_fbo_stock = 0;
+                                            $ya_fbs_stock = 0;
+                                            if (isset($product->warehouses) && is_array($product->warehouses)) {
+                                                foreach ($product->warehouses as $warehouse) {
+                                                    if (isset($warehouse->stocks) && is_array($warehouse->stocks)) {
+                                                        foreach ($warehouse->stocks as $stock) {
+                                                            if ($stock->type === 'AVAILABLE') {
+                                                                $ya_fbs_stock = $stock->count ?? 0;
+                                                            }
+                                                            if ($stock->type === 'FREEZE') {
+                                                                $ya_fbo_stock = $stock->count ?? 0;
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            $stocks->yandex_market_fbs = $ya_fbs_stock;
+                                            $stocks->yandex_market_fbo = $ya_fbo_stock;
+                                            $stocks->save();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
         }
     }
 }

@@ -149,4 +149,66 @@
                 $o->save();
             }
         }
+
+        public function setCount(string $ozon_barcode, int $ozon_id, int $stock):bool
+        {
+            $client = new Client();
+            $headers = [
+                'Client-Id' => $this->client_id,
+                'Api-Key' => $this->token
+            ];
+            $body= json_encode([
+                'stocks' => [
+                    [
+                        'offer_id'      => $ozon_barcode,
+                        'product_id'    => $ozon_id,
+                        'stock'         => $stock
+                    ]
+                ]
+            ]);
+
+            $request = new Request('POST', "{$this->endpoint}/v1/product/import/stocks", $headers, $body);
+            $response = $client->sendAsync($request)->wait();
+
+            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
+                return true;
+            }
+
+            return false;
+        }
+
+        /**
+         * Set product price
+         *
+         * @param int $ozon_sku
+         * @param string $price
+         * @param string $old_price
+         * @return bool
+         */
+        public function setPrice(int $ozon_sku, string $price, string $old_price = '0'):bool
+        {
+            $client = new Client();
+            $headers = [
+                'Client-Id' => $this->client_id,
+                'Api-Key' => $this->token
+            ];
+            $body= json_encode([
+                'prices' => [
+                    [
+                        'product_id'    => $ozon_sku,
+                        'price'         => $price,
+                        'old_price'     => $old_price
+                    ]
+                ]
+            ]);
+
+            $request = new Request('POST', "{$this->endpoint}/v1/product/import/prices", $headers, $body);
+            $response = $client->sendAsync($request)->wait();
+
+            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
+                return true;
+            }
+
+            return false;
+        }
 	}

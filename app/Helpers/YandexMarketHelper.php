@@ -9,15 +9,17 @@
 
     class YandexMarketHelper
 	{
-        private string $campaign;
+        private string $business_id;
+        private string|null $campaign;
         private string $endpoint;
         private string $token;
 
         public function __construct(string $token, string $campaign = null)
         {
-            $this->token    = $token;
-            $this->campaign = $campaign;
-            $this->endpoint = 'https://api.partner.market.yandex.ru';
+            $this->token        = $token;
+            $this->business_id  = '695773';
+            $this->campaign     = $campaign;
+            $this->endpoint     = 'https://api.partner.market.yandex.ru';
         }
 
         /**
@@ -43,17 +45,27 @@
             return null;
         }
 
-        public function getProducts():?array
+        /**
+         * Get products report
+         *
+         * @param array $skus
+         * @return array|null
+         */
+        public function getProducts(array $skus):?array
         {
             $client = new Client();
             $headers = [
                 'Authorization' => $this->token,
+                'Content-Type' => 'application/json'
             ];
-            $request = new Request('GET', "{$this->endpoint}/v2/campaigns/{$this->campaign}/offer-prices.json", $headers);
+            $body = json_encode([
+                'shopSkus' => $skus
+            ]);
+            $request = new Request('POST', "{$this->endpoint}/campaigns/{$this->campaign}/stats/skus", $headers, $body);
             $response = $client->sendAsync($request)->wait();
 
             if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
-                return json_decode($response->getBody()->getContents());
+                return json_decode($response->getBody()->getContents())?->result?->shopSkus;
             }
 
             return null;
@@ -80,5 +92,31 @@
                 ]);
                 $o->save();
             }
+        }
+
+        /**
+         * Update product price and discount
+         *
+         * @param array $offers
+         * @return bool
+         */
+        public function setPrice(array $offers):bool
+        {
+            $client = new Client();
+            $headers = [
+                'Authorization' => $this->token,
+                'Content-Type' => 'application/json'
+            ];
+            $body = json_encode([
+                'offers' => [$offers]
+            ]);
+            $request = new Request('POST', "{$this->endpoint}/businesses/{$this->business_id}/offer-prices/updates", $headers, $body);
+            $response = $client->sendAsync($request)->wait();
+
+            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
+                return true;
+            }
+
+            return false;
         }
 	}

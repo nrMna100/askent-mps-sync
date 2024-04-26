@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
     use App\Orchid\Screens\Brand\BrandListScreen;
+    use App\Orchid\Screens\Order\OrderInfoScreen;
     use App\Orchid\Screens\Order\OrderListScreen;
     use App\Orchid\Screens\Order\OrderSourcesListScreen;
     use App\Orchid\Screens\Product\CodeCompareListScreen;
@@ -34,6 +35,13 @@ Route::screen('/orders/sources', OrderSourcesListScreen::class)
     ->breadcrumbs(fn (Trail $trail) => $trail
         ->parent('platform.orders')
         ->push('Список источников заказов', route('platform.orders.sources')));
+
+// Platform -> Orders -> Sources
+Route::screen('/orders/{order_id}', OrderInfoScreen::class)
+    ->name('platform.orders.info')
+    ->breadcrumbs(fn (Trail $trail, $order_id) => $trail
+        ->parent('platform.orders')
+        ->push('Информация о заказе ' . $order_id, route('platform.orders.info', $order_id)));
 
 // Platform -> Orders
 Route::screen('/orders', OrderListScreen::class)

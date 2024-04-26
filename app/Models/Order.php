@@ -25,13 +25,18 @@ class Order extends Model
         'product_barcode',
         'source',
         'payload',
-        'product_sku'
+        'product_sku',
+        'state'
     ];
 
     /**
      * @var array
      */
-    protected $allowedFilters = [];
+    protected $allowedFilters = [
+        'state',
+        'external_id',
+        'status'
+    ];
 
     /**
      * @var array

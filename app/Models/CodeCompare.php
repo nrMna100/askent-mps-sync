@@ -22,10 +22,13 @@ class CodeCompare extends Model
         'product_id',
         'product_barcode',
         'ozon_barcode',
+        'ozon_id',
         'ozon_sku',
         'wb_barcode',
+        'wb_id',
         'wb_sku',
         'yandex_barcode',
+        'yandex_id',
         'yandex_sku'
     ];
 

@@ -32,6 +32,16 @@ class GetOrders extends Command
         $sources = OrderSource::where('is_active', true)->get();
 
         foreach ($sources as $source) {
+            if ($source->name === 'Ozon') {
+                $helper = new OzonHelper($source->token, $source->login);
+                $orders = $helper->getOrders();
+
+                if ($orders) {
+                    foreach ($orders as $order) {
+                        $helper->processOrder($order);
+                    }
+                }
+            }
             if ($source->name === 'WildBerries') {
                 $helper = new WildberriesHelper($source->token);
                 $orders = $helper->getOrders();
@@ -44,16 +54,6 @@ class GetOrders extends Command
             }
             if ($source->name === 'Яндекс.Маркет') {
                 $helper = new YandexMarketHelper($source->token, $source->login);
-                $orders = $helper->getOrders();
-
-                if ($orders) {
-                    foreach ($orders as $order) {
-                        $helper->processOrder($order);
-                    }
-                }
-            }
-            if ($source->name === 'Ozon') {
-                $helper = new OzonHelper($source->token, $source->login);
                 $orders = $helper->getOrders();
 
                 if ($orders) {

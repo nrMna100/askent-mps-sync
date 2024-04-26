@@ -96,6 +96,10 @@ class OrderListScreen extends Screen
                         return null;
                     }),
                 TD::make('external_id', 'ID заказа')
+                    ->render(function ($order) {
+                        return Link::make($order->external_id)
+                            ->route('platform.orders.info', $order->external_id);
+                    })
                     ->defaultHidden(),
                 TD::make('status', 'Статус'),
                 TD::make('external_created_at', 'Создан'),

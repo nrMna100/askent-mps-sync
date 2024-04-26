@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Orchid\Screens\Product;
 
+use App\Helpers\OzonHelper;
 use App\Helpers\WildberriesHelper;
+use App\Helpers\YandexMarketHelper;
 use App\Models\CodeCompare;
 use App\Models\OrderSource;
 use App\Models\Product;
@@ -30,6 +32,7 @@ use Orchid\Screen\Actions\ModalToggle;
 use Orchid\Screen\Components\Cells\Boolean;
 use Orchid\Screen\Components\Cells\Currency;
 use Orchid\Screen\Fields\Input;
+use Orchid\Screen\Fields\Switcher;
 use Orchid\Screen\Screen;
 use Orchid\Screen\TD;
 use Orchid\Support\Facades\Alert;
@@ -59,7 +62,7 @@ class ProductListScreen extends Screen
                 OzonSkuFilter::class,
                 YandexBarcodeFilter::class,
                 YandexSkuFilter::class
-            ])->paginate(20)
+            ])->defaultSort('updated_at', 'DESC')->paginate(20)
         ];
     }
 
@@ -303,6 +306,53 @@ class ProductListScreen extends Screen
                 ->applyButton('Обновить')
                 ->async('asyncGetProductPrices')
                 ->withoutCloseButton(),
+            Layout::modal('StockManageModal', [
+                Layout::rows([
+                    Input::make('product.ozon_fbo')
+                        ->title('Ozon (FBO)')
+                        ->type('number')
+                        ->min(0)
+                        ->max(999999)
+                        ->step(1),
+                    Input::make('product.ozon_fbs')
+                        ->title('Ozon (FBS)')
+                        ->type('number')
+                        ->min(0)
+                        ->max(999999)
+                        ->step(1),
+                    Input::make('product.wb_fbo')
+                        ->title('Wildberries (FBO)')
+                        ->type('number')
+                        ->min(0)
+                        ->max(999999)
+                        ->step(1),
+                    Input::make('product.wb_fbs')
+                        ->title('Wildberries (FBS)')
+                        ->type('number')
+                        ->min(0)
+                        ->max(999999)
+                        ->step(1),
+                    Input::make('product.yandex_market_fbo')
+                        ->title('Yandex.Market (FBO)')
+                        ->type('number')
+                        ->min(0)
+                        ->max(999999)
+                        ->step(1),
+                    Input::make('product.yandex_market_fbs')
+                        ->title('Yandex.Market (FBS)')
+                        ->type('number')
+                        ->min(0)
+                        ->max(999999)
+                        ->step(1),
+                    Switcher::make('product.sync_stocks')
+                        ->title('Синхронизировать остатки')
+                        ->sendTrueOrFalse()
+                ])
+            ])
+                ->title('Управление остатками')
+                ->applyButton('Обновить')
+                ->async('asyncGetProductStocks')
+                ->withoutCloseButton(),
             ProductSelection::class,
             Layout::table('products', [
                 TD::make('mp_available', 'Наличие')->usingComponent(Boolean::class)
@@ -319,6 +369,11 @@ class ProductListScreen extends Screen
                         return null;
                     })
                     ->width(80),
+                TD::make('brand_id', 'Бренд')
+                    ->render(function ($product) {
+                        return '<span style="color:'.$product->brand()?->color.'" class="fw-bold">'.$product->brand()?->name.'</span>';
+                    })
+                    ->width(100),
                 TD::make('barcode', 'Артикул')
                     ->render(function ($product) {
                         $product_codes = "<span class='mb-0 text-capitalize'>{$product->barcode}";
@@ -326,13 +381,7 @@ class ProductListScreen extends Screen
                         $product_codes .= "</span>";
 
                         return $product_codes;
-                    })
-                    ->width(220),
-                TD::make('brand_id', 'Бренд')
-                    ->render(function ($product) {
-                        return '<span style="color:'.$product->brand()?->color.'" class="fw-bold">'.$product->brand()->first()?->name.'</span>';
-                    })
-                    ->width(120),
+                    }),
                 TD::make('category', 'Категория')
                     ->sort()
                     ->width(200)
@@ -346,7 +395,7 @@ class ProductListScreen extends Screen
                     ->defaultHidden(),
                 TD::make('price', 'Цена [ozon, wb, yandex]')
                     ->sort()
-                    ->width(260)
+                    ->width(280)
                     ->render(function ($product) {
                         $mp_prices = $product->prices();
                         $prices = null;
@@ -358,7 +407,7 @@ class ProductListScreen extends Screen
                             $prices .= ', ';
                             $prices .= $mp_prices?->ozon_old_price ? $this->priceFormat($mp_prices->ozon_old_price) : 0 . ' | ';
                             $prices .= ', ';
-                            $prices .= $mp_prices?->yandex_market_old_price ? $this->priceFormat($mp_prices->yandex_market_old_price) : 0;
+                            $prices .= $mp_prices?->ya_market_old_price ? $this->priceFormat($mp_prices->ya_market_old_price) : 0;
                             $prices .= ']';
                             $prices .= '</span>';
                         }
@@ -367,33 +416,35 @@ class ProductListScreen extends Screen
                         $prices .= ' [';
                         $prices .= $mp_prices?->wb_price ? $this->priceFormat($mp_prices->wb_price) : 0;
                         $prices .= ', ';
-                        $prices .= $mp_prices?->ozon_price ? $this->priceFormat($mp_prices->ozon_price) : 0 . ' | ';
+                        $prices .= $mp_prices?->ozon_price ? $this->priceFormat($mp_prices->ozon_price) : 0;
                         $prices .= ', ';
-                        $prices .= $mp_prices?->yandex_market_price ? $this->priceFormat($mp_prices->yandex_market_price) : 0;
+                        $prices .= $mp_prices?->ya_market_price ? $this->priceFormat($mp_prices->ya_market_price) : 0;
                         $prices .= ']';
                         $prices .= '</span>';
 
                         return $prices;
-                    }),
+                    })
+                    ->align(TD::ALIGN_RIGHT),
                 TD::make('stock', 'FBO [wb]')
-                    ->width(260)
+                    ->width(150)
                     ->render(function ($product) {
                         $stock = ProductStock::where('product_id', $product->id)->first();
                         $product_stockes = '';
                         if ($stock && $stock->wb_fbo) {
                             foreach ($stock->wb_fbo as $stock_data) {
-                                foreach ($stock_data as $wb_sku => $data) {
-                                    $product_stockes = "<span class='mb-0'><span title='Остаток на складе'>{$data['quantity']} шт.</span></span>";
+                                foreach ($stock_data as $data) {
+                                    $product_stockes = "<span class='mb-0'><span title='Остаток на складе'>{$data['quantity']}</span></span>";
                                     if ($data['inWayToClient']) {
                                         $product_stockes .= "<span class='d-block text-muted'>";
                                         $product_stockes .= $data['warehouseName'];
                                         $product_stockes .= " <svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='currentColor' class='bi bi-arrow-left' viewBox='0 0 16 16'>
-                                                            <path fill-rule='evenodd' d='M1 8a.5.5 0 0 1 .5-.5h11.793l-3.147-3.146a.5.5 0 0 1 .708-.708l4 4a.5.5 0 0 1 0 .708l-4 4a.5.5 0 0 1-.708-.708L13.293 8.5H1.5A.5.5 0 0 1 1 8'/>
-                                                          </svg> ";
+                                                                <path fill-rule='evenodd' d='M1 8a.5.5 0 0 1 .5-.5h11.793l-3.147-3.146a.5.5 0 0 1 .708-.708l4 4a.5.5 0 0 1 0 .708l-4 4a.5.5 0 0 1-.708-.708L13.293 8.5H1.5A.5.5 0 0 1 1 8'/>
+                                                              </svg> ";
                                         $product_stockes .= "[{$data['inWayToClient']}]";
+                                        $product_stockes .= "</span><span class='d-block text-muted'>";
                                         $product_stockes .= " <svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='currentColor' class='bi bi-arrow-left' viewBox='0 0 16 16'>
-                                                            <path fill-rule='evenodd' d='M1 8a.5.5 0 0 1 .5-.5h11.793l-3.147-3.146a.5.5 0 0 1 .708-.708l4 4a.5.5 0 0 1 0 .708l-4 4a.5.5 0 0 1-.708-.708L13.293 8.5H1.5A.5.5 0 0 1 1 8'/>
-                                                          </svg> ";
+                                                                <path fill-rule='evenodd' d='M1 8a.5.5 0 0 1 .5-.5h11.793l-3.147-3.146a.5.5 0 0 1 .708-.708l4 4a.5.5 0 0 1 0 .708l-4 4a.5.5 0 0 1-.708-.708L13.293 8.5H1.5A.5.5 0 0 1 1 8'/>
+                                                              </svg> ";
                                         $product_stockes .= " Клиент";
                                         $product_stockes .= "</span>";
                                     }
@@ -401,12 +452,13 @@ class ProductListScreen extends Screen
                                         $product_stockes .= "<span class='d-block text-muted'>";
                                         $product_stockes .= " Клиент";
                                         $product_stockes .= " <svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='currentColor' class='bi bi-arrow-left' viewBox='0 0 16 16'>
-                                                            <path fill-rule='evenodd' d='M1 8a.5.5 0 0 1 .5-.5h11.793l-3.147-3.146a.5.5 0 0 1 .708-.708l4 4a.5.5 0 0 1 0 .708l-4 4a.5.5 0 0 1-.708-.708L13.293 8.5H1.5A.5.5 0 0 1 1 8'/>
-                                                          </svg> ";
+                                                                <path fill-rule='evenodd' d='M1 8a.5.5 0 0 1 .5-.5h11.793l-3.147-3.146a.5.5 0 0 1 .708-.708l4 4a.5.5 0 0 1 0 .708l-4 4a.5.5 0 0 1-.708-.708L13.293 8.5H1.5A.5.5 0 0 1 1 8'/>
+                                                              </svg> ";
                                         $product_stockes .= "[{$data['inWayFromClient']}]";
+                                        $product_stockes .= "</span><span class='d-block text-muted'>";
                                         $product_stockes .= " <svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='currentColor' class='bi bi-arrow-left' viewBox='0 0 16 16'>
-                                                            <path fill-rule='evenodd' d='M1 8a.5.5 0 0 1 .5-.5h11.793l-3.147-3.146a.5.5 0 0 1 .708-.708l4 4a.5.5 0 0 1 0 .708l-4 4a.5.5 0 0 1-.708-.708L13.293 8.5H1.5A.5.5 0 0 1 1 8'/>
-                                                          </svg> ";
+                                                                <path fill-rule='evenodd' d='M1 8a.5.5 0 0 1 .5-.5h11.793l-3.147-3.146a.5.5 0 0 1 .708-.708l4 4a.5.5 0 0 1 0 .708l-4 4a.5.5 0 0 1-.708-.708L13.293 8.5H1.5A.5.5 0 0 1 1 8'/>
+                                                              </svg> ";
                                         $product_stockes .= $data['warehouseName'];
                                         $product_stockes .= "</span>";
                                     }
@@ -414,25 +466,37 @@ class ProductListScreen extends Screen
                             }
                         }
                         return $product_stockes;
-                    }),
-                TD::make('stock', 'FBS [ozon, wb, yandex]')
-                    ->width(260)
+                    })
+                    ->align(TD::ALIGN_RIGHT),
+                TD::make('ozon_fbs', 'FBS [Ozon]')
+                    ->width(120)
                     ->render(function ($product) {
-                        $stocks_data = $product->stocks();
-                        if ($stocks_data) {
-                            $stocks = $stocks_data->ozon_fbs ?? 0;
-                            $stocks .= $stocks_data->wb_fbs ? ', ' . $stocks_data->wb_fbs : ', 0';
-                            $stocks .= $stocks_data->yandex_market_fbs ? ', ' . $stocks_data->yandex_market_fbs : ', 0';
-                        } else {
-                            $stocks = '0, 0, 0';
-                        }
-
-                        return $stocks;
-                    }),
+                        return $product->stocks()->ozon_fbs ?? 0;
+                    })
+                    ->align(TD::ALIGN_RIGHT),
+                TD::make('wb_fbs', 'FBS [Wb]')
+                    ->width(120)
+                    ->render(function ($product) {
+                        return $product->stocks()->wb_fbs ?? 0;
+                    })
+                    ->align(TD::ALIGN_RIGHT),
+                TD::make('yandex_fbo', 'FBO [Yandex]')
+                    ->width(120)
+                    ->render(function ($product) {
+                        return $product->stocks()->yandex_market_fbo ?? 0;
+                    })
+                    ->align(TD::ALIGN_RIGHT),
+                TD::make('yandex_fbs', 'FBS [Yandex]')
+                    ->width(120)
+                    ->render(function ($product) {
+                        return $product->stocks()->yandex_market_fbs ?? 0;
+                    })
+                    ->align(TD::ALIGN_RIGHT),
                 TD::make('min_price', 'РРЦ')
                     ->sort()
-                    //->width(150)
+                    ->width(120)
                     ->usingComponent(Currency::class, decimals: 0, decimal_separator: ',', thousands_separator: ' ', after: '₽')
+                    ->align(TD::ALIGN_RIGHT)
                     ->defaultHidden(),
                 TD::make('discount', 'Скидка')
                     ->width(150)
@@ -440,19 +504,27 @@ class ProductListScreen extends Screen
                     ->render(function ($product) {
                         return (int)$product->discount . '%';
                     })
+                    ->align(TD::ALIGN_RIGHT)
                     ->defaultHidden(),
                 TD::make('actions', 'Действия')
                     ->render(function ($product) {
                         return DropDown::make()
                             ->icon('three-dots-vertical')
                             ->list([
-                               ModalToggle::make('Управление ценами')
+                                ModalToggle::make('Управление ценами')
                                    ->icon('cash')
                                    ->modal('PriceManageModal')
                                    ->parameters([
                                        'id' => $product->id
                                    ])
-                                   ->method('managePrice')
+                                   ->method('managePrice'),
+                                ModalToggle::make('Управление остатками')
+                                    ->icon('file-earmark-binary')
+                                    ->modal('StockManageModal')
+                                    ->parameters([
+                                        'id' => $product->id
+                                    ])
+                                    ->method('manageStock'),
                             ]);
                     })
                     ->width('100px')
@@ -481,6 +553,28 @@ class ProductListScreen extends Screen
                 'ya_market_old_price' => $price?->ya_market_old_price,
                 'ya_market_discount' => $price?->ya_market_discount,
                 'ya_market_price' => $price?->ya_market_price,
+            ]
+        ];
+    }
+
+    /**
+     * Get product stocks
+     *
+     * @param string $id
+     * @return array[]
+     */
+    public function asyncGetProductStocks(string $id):array
+    {
+        $stock = Product::find($id)->stocks();
+        return [
+            'product' => [
+                'ozon_fbo'          => (int)$stock?->ozon_fbo,
+                'ozon_fbs'          => (int)$stock?->ozon_fbs,
+                'wb_fbo'            => (int)$stock?->wb_fbo,
+                'wb_fbs'            => (int)$stock?->wb_fbs,
+                'yandex_market_fbo' => (int)$stock?->yandex_market_fbo,
+                'yandex_market_fbs' => (int)$stock?->yandex_market_fbs,
+                'sync_stocks'       => $stock?->sync_stocks
             ]
         ];
     }
@@ -668,19 +762,166 @@ class ProductListScreen extends Screen
     {
         $product = Product::find($request->id);
         $price = ProductPrice::where('product_id', $request->id)->firstOrNew();
+        $current_price = (object)[
+            'wb_price'              => $price->wb_price,
+            'wb_discount'           => $price->wb_discount,
+            'ozon_price'            => $price->ozon_price,
+            'ozon_old_price'        => $price->ozon_old_price,
+            'ya_market_price'       => $price->ya_market_price,
+            'ya_market_old_price'   => $price->ya_market_old_price,
+        ];
         $price->fill($request->product);
         $price->product_id = $request->id;
         $price->save();
 
-        $wb = OrderSource::where('name', 'WildBerries')->first();
-        if ($wb) {
-            $wb_helper = new WildberriesHelper($wb->token);
-            if ($product->code()?->wb_sku && isset($request->product['wb_price']) && isset($request->product['wb_discount'])) {
-                $wb_helper->setProductPrice((int)$product->code()->wb_sku, (int)$request->product['wb_old_price'], (int)$request->product['wb_discount']);
+        $ozon_update    = 'Нет';
+        $wb_update      = 'Нет';
+        $yandex_update  = 'Нет';
+
+        // Если указан Ozon id и передана любая цена
+        if (
+            $product->code()?->ozon_id
+            && (isset($request->product['ozon_price']) || isset($request->product['ozon_old_price']))
+        ) {
+            // Если цена не равна null и изменилась
+            if (
+                ($request->product['ozon_price'] != null && $current_price->ozon_price != $request->product['ozon_price']) ||
+                ($request->product['ozon_old_price'] != null && $current_price->ozon_old_price != $request->product['ozon_old_price'])
+            ) {
+                $ozon = OrderSource::where('name', 'Ozon')->first();
+                if ($ozon) {
+                    $ozon_helper = new OzonHelper($ozon->token, $ozon->login);
+                    $status = $ozon_helper->setPrice(
+                        (int)$product->code()->ozon_id,
+                        (string)$request->product['ozon_price'],
+                        (string)$request->product['ozon_old_price']
+                    );
+                    if ($status) $ozon_update = 'Да';
+                }
+            }
+
+        }
+        // Если указан Wb sku и передана любая цена
+        if (
+            $product->code()?->wb_sku
+            && (isset($request->product['wb_price']) || isset($request->product['wb_discount']))
+        ) {
+            // Если цена не равна null и изменилась
+            if (
+                ($request->product['wb_price'] != null && $current_price->wb_price != $request->product['wb_price']) ||
+                ($request->product['wb_discount'] != null && $current_price->wb_discount != $request->product['wb_discount'])
+            ) {
+                Toast::success('Цена не равна null и изменилась');
+                $wb = OrderSource::where('name', 'WildBerries')->first();
+                if ($wb) {
+                    $wb_helper = new WildberriesHelper($wb->token);
+                    $status = $wb_helper->setPrice(
+                        (int)$product->code()->wb_sku,
+                        (int)$request->product['wb_price'],
+                        (int)$request->product['wb_discount']
+                    );
+                    if ($status) $wb_update = 'Да';
+                }
+            }
+        }
+        // Если указан Yandex sku и передана любая цена
+        if (
+            $product->code()?->yandex_sku
+            && (isset($request->product['ya_market_price']) || isset($request->product['ya_market_discount']))
+        ) {
+            // Если цена не равна null и изменилась
+            if (
+                ($request->product['ya_market_price'] != null && $current_price->ya_market_price != $request->product['ya_market_price']) ||
+                ($request->product['ya_market_old_price'] != null && $current_price->ya_market_old_price != $request->product['ya_market_old_price'])
+            ) {
+                $yandex = OrderSource::where('name', 'Яндекс.Маркет')->first();
+                if ($yandex) {
+                    $yandex_helper = new YandexMarketHelper($yandex->token);
+                    $data = [
+                        'offerId' => $product->code()?->yandex_sku,
+                        'price' => [
+                            'value'         => (int)$request->product['ya_market_price'],
+                            'currencyId'    => 'RUR'
+                        ]
+                    ];
+                    if ($request->product['ya_market_old_price'] && $request->product['ya_market_old_price'] > $request->product['ya_market_price']) {
+                        $data['price']['discountBase'] = (int)$request->product['ya_market_old_price'];
+                    }
+                    $status = $yandex_helper->setPrice($data);
+                    if ($status) $yandex_update = 'Да';
+                }
             }
         }
 
         Alert::success('Цены успешно обновлены!');
+        if ($ozon_update === 'Да') {
+            Toast::success('Цена в Ozon обновлена');
+        }
+        if ($wb_update === 'Да') {
+            Toast::success('Цена в WildBerries обновлена');
+        }
+        if ($yandex_update === 'Да') {
+            Toast::success('Цена в Yandex.Market обновлена');
+        }
+    }
+
+    /**
+     * Update product prices
+     *
+     * @param Request $request
+     * @return void
+     */
+    public function manageStock(Request $request):void
+    {
+        $product = Product::find($request->id);
+        $stock = ProductStock::where('product_id', $request->id)->firstOrNew();
+        $current_stock = (object)[
+            'ozon_fbs'          => $stock->ozon_fbs,
+            'wb_fbs'            => $stock->wb_fbs,
+            'yandex_market_fbs' => $stock->yandex_market_fbs,
+        ];
+        $stock->fill($request->product);
+        $stock->product_id = $request->id;
+        $stock->save();
+
+        $ozon_update    = 'Нет';
+        $wb_update      = 'Нет';
+        $yandex_update  = 'Нет';
+
+        // Если указан Ozon id и передан остаток
+        if (
+            $product->code()?->ozon_id
+            && (isset($request->product['ozon_fbs']))
+        ) {
+            // Если остаток не равен null и изменился
+            if (
+                $request->product['ozon_fbs'] != null
+                && $current_stock->ozon_fbs != $request->product['ozon_fbs']
+            ) {
+                $ozon = OrderSource::where('name', 'Ozon')->first();
+                if ($ozon) {
+                    $ozon_helper = new OzonHelper($ozon->token, $ozon->login);
+                    $status = $ozon_helper->setCount(
+                        $product->code()->ozon_barcode,
+                        (int)$product->code()->ozon_id,
+                        (int)$request->product['ozon_fbs']
+                    );
+                    if ($status) $ozon_update = 'Да';
+                }
+            }
+
+        }
+
+        Alert::success('Остатки успешно обновлены!');
+        if ($ozon_update === 'Да') {
+            Toast::success('Остаток в Ozon обновлён');
+        }
+        if ($wb_update === 'Да') {
+            Toast::success('Остаток в WildBerries обновлён');
+        }
+        if ($yandex_update === 'Да') {
+            Toast::success('Остаток в Yandex.Market обновлён');
+        }
     }
 
     private function priceFormat(string|int|null $price):?string
