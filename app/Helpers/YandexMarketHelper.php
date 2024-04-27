@@ -94,6 +94,34 @@
             }
         }
 
+        public function setCount(string $sku, int $count):bool
+        {
+            $client = new Client();
+            $headers = [
+                'Authorization' => $this->token,
+                'Content-Type' => 'application/json'
+            ];
+            $body = json_encode([
+                'skus' => [
+                    'sku' => $sku,
+                    'items' => [
+                        [
+                            'count' => $count,
+                            'updatedAt' => Carbon::now()->toIso8601String()
+                        ]
+                    ]
+                ]
+            ]);
+            $request = new Request('PUT', "{$this->endpoint}/campaigns/{$this->campaign}/offers/stocks", $headers, $body);
+            $response = $client->sendAsync($request)->wait();
+
+            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
+                return true;
+            }
+
+            return false;
+        }
+
         /**
          * Update product price and discount
          *

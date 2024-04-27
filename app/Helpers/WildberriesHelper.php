@@ -17,6 +17,7 @@
         private string $suppliers_endpoint;
         private string $statistics_endpoint;
         private string $token;
+        private string $warehouse;
 
         public function __construct(string $token)
         {
@@ -24,6 +25,7 @@
             $this->discounts_prices_endpoint = 'https://discounts-prices-api.wb.ru';
             $this->suppliers_endpoint = 'https://suppliers-api.wildberries.ru';
             $this->statistics_endpoint = 'https://statistics-api.wildberries.ru';
+            $this->warehouse = '162167';
         }
 
         /**
@@ -174,6 +176,38 @@
                 ]);
                 $o->save();
             }
+        }
+
+        /**
+         * Update product count in warehouse
+         *
+         * @param string $sku
+         * @param int $count
+         * @return bool
+         */
+        public function setCount(string $sku, int $count):bool
+        {
+            $client = new Client();
+            $headers = [
+                'Authorization' => $this->token
+            ];
+            $body = json_encode([
+                'stocks' => [
+                    [
+                        'sku'    => $sku,
+                        'amount' => $count
+                    ]
+                ]
+            ]);
+
+            $request = new Request('POST', "{$this->suppliers_endpoint}/api/v3/stocks/{$this->warehouse}", $headers, $body);
+            $response = $client->sendAsync($request)->wait();
+
+            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
+                return true;
+            }
+
+            return false;
         }
 
         /**

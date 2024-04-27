@@ -911,6 +911,50 @@ class ProductListScreen extends Screen
             }
 
         }
+        // Если указан wildBerries id и передан остаток
+        if (
+            $product->sku
+            && (isset($request->product['wb_fbs']))
+        ) {
+            // Если остаток не равен null и изменился
+            if (
+                $request->product['wb_fbs'] != null
+                && $current_stock->wb_fbs != $request->product['wb_fbs']
+            ) {
+                $wb = OrderSource::where('name', 'WildBerries')->first();
+                if ($wb) {
+                    $wb_helper = new WildberriesHelper($wb->token);
+                    $status = $wb_helper->setCount(
+                        $product->sku,
+                        (int)$request->product['wb_fbs']
+                    );
+                    if ($status) $wb_update = 'Да';
+                }
+            }
+
+        }
+        // Если указан Yandex.Market id и передан остаток
+        if (
+            $product->codes()->yandex_sku
+            && (isset($request->product['yandex_market_fbs']))
+        ) {
+            // Если остаток не равен null и изменился
+            if (
+                $request->product['yandex_market_fbs'] != null
+                && $current_stock->yandex_market_fbs != $request->product['yandex_market_fbs']
+            ) {
+                $ym = OrderSource::where('name', 'Яндекс.Маркет')->first();
+                if ($ym) {
+                    $ym_helper = new YandexMarketHelper($ym->token);
+                    $status = $ym_helper->setCount(
+                        $product->codes()->yandex_sku,
+                        (int)$request->product['yandex_market_fbs']
+                    );
+                    if ($status) $yandex_update = 'Да';
+                }
+            }
+
+        }
 
         Alert::success('Остатки успешно обновлены!');
         if ($ozon_update === 'Да') {
