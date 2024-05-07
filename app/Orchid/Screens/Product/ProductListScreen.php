@@ -712,6 +712,8 @@ class ProductListScreen extends Screen
                         $yandex_barcode = $this->processCellValue($row, $yandex_barcode_index);
                         $yandex_sku     = $this->processCellValue($row, $yandex_sku_index, 1);
 
+                        dd($barcode_index, $barcode, $row[$barcode_index]);
+
                         $product = Product::where('barcode', $barcode)->firstOrNew();
                         $product->fill([
                             'brand_id'      => $brand_id,
@@ -983,7 +985,7 @@ class ProductListScreen extends Screen
      */
     private function processCellValue(array $data, int $index = null, int $type = 0):string|int|float|null
     {
-        if ($index && isset($data[$index]) && $data[$index]) {
+        if (($index === 0 || $index) && isset($data[$index]) && $data[$index]) {
             if ($type === 1) {
                 return (int)preg_replace("/[^0-9]/", '', $data[$index]);
             } elseif ($type === 2) {
