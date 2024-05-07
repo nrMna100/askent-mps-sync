@@ -15,9 +15,9 @@ return new class extends Migration
             $table->id();
             $table->string('product_id');
             $table->string('product_code')->nullable();
-            $table->string('ozon')->nullable();
-            $table->string('wb')->nullable();
-            $table->string('yandex')->nullable();
+            $table->string('ozon_barcode')->nullable();
+            $table->string('wb_barcode')->nullable();
+            $table->string('yandex_barcode')->nullable();
             $table->timestamps();
         });
     }
