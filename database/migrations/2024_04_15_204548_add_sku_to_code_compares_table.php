@@ -13,9 +13,9 @@ return new class extends Migration
     {
         Schema::table('code_compares', function (Blueprint $table) {
             $table->dropColumn('product_code');
-            $table->renameColumn('ozon', 'ozon_barcode');
-            $table->renameColumn('wb', 'wb_barcode');
-            $table->renameColumn('yandex', 'yandex_barcode');
+            $table->renameColumn('`ozon`', 'ozon_barcode');
+            $table->renameColumn('`wb`', 'wb_barcode');
+            $table->renameColumn('`yandex`', 'yandex_barcode');
             $table->string('product_barcode')->nullable();
             $table->string('ozon_sku')->nullable();
             $table->string('wb_sku')->nullable();
@@ -30,9 +30,9 @@ return new class extends Migration
     {
         Schema::table('code_compares', function (Blueprint $table) {
             $table->string('product_code')->nullable();
-            $table->renameColumn('ozon_barcode', 'ozon');
-            $table->renameColumn('wb_barcode', 'wb');
-            $table->renameColumn('yandex_barcode', 'yandex');
+            $table->renameColumn('`ozon_barcode`', 'ozon');
+            $table->renameColumn('`wb_barcode`', 'wb');
+            $table->renameColumn('`yandex_barcode`', 'yandex');
             $table->dropColumn('product_barcode');
             $table->dropColumn('ozon_sku');
             $table->dropColumn('wb_sku');
