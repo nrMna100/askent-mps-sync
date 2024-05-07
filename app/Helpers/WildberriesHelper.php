@@ -164,10 +164,10 @@
          */
         public function processOrder(object $order):void
         {
-            if (!Order::where('source', 'WildBerries')->where('external_id', $order->id)->exists()) {
+            if (!Order::where('source', 'WildBerries')->where('external_id', $order->nmId)->exists()) {
                 $o = new Order();
                 $o->fill([
-                    'external_id'           => $order->id,
+                    'external_id'           => $order->nmId,
                     'external_created_at'   => Carbon::parse($order->createdAt),
                     'total'                 => $order->price,
                     'product_sku'           => $order->skus[0],

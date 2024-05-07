@@ -355,7 +355,8 @@ class ProductListScreen extends Screen
                 ->withoutCloseButton(),
             ProductSelection::class,
             Layout::table('products', [
-                TD::make('mp_available', 'Наличие')->usingComponent(Boolean::class)
+                TD::make('mp_available', 'Наличие')
+                    ->usingComponent(Boolean::class)
                     ->width(100)
                     ->defaultHidden(),
                 TD::make('image', 'Картинка')
