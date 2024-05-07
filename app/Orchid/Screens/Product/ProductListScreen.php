@@ -625,12 +625,12 @@ class ProductListScreen extends Screen
                 $sheet->setCellValue("I{$row}", $product->discount);
                 $sheet->setCellValue("J{$row}", $product->mp_available);
                 $sheet->setCellValue("K{$row}", $product->image);
-                $sheet->setCellValue("L{$row}", $product->code()->first()?->ozon_barcode);
-                $sheet->setCellValue("M{$row}", $product->code()->first()?->ozon_sku);
-                $sheet->setCellValue("N{$row}", $product->code()->first()?->wb_barcode);
-                $sheet->setCellValue("O{$row}", $product->code()->first()?->wb_sku);
-                $sheet->setCellValue("P{$row}", $product->code()->first()?->yandex_barcode);
-                $sheet->setCellValue("Q{$row}", $product->code()->first()?->yandex_sku);
+                $sheet->setCellValue("L{$row}", $product->code()?->ozon_barcode);
+                $sheet->setCellValue("M{$row}", $product->code()?->ozon_sku);
+                $sheet->setCellValue("N{$row}", $product->code()?->wb_barcode);
+                $sheet->setCellValue("O{$row}", $product->code()?->wb_sku);
+                $sheet->setCellValue("P{$row}", $product->code()?->yandex_barcode);
+                $sheet->setCellValue("Q{$row}", $product->code()?->yandex_sku);
                 $sheet->setCellValue("R{$row}", $product->sku);
 
                 $row++;
@@ -730,13 +730,13 @@ class ProductListScreen extends Screen
 
                         $code_compare = CodeCompare::where('product_id', $product->id)->firstOrNew();
                         $code_compare->product_id = $product->id;
-                        if ($barcode) $code_compare->product_barcode = $barcode;
-                        if ($ozon_barcode) $code_compare->ozon_barcode = $ozon_barcode;
-                        if ($ozon_sku) $code_compare->ozon_sku = $ozon_sku;
-                        if ($wb_barcode) $code_compare->wb_barcode = $wb_barcode;
-                        if ($wb_sku) $code_compare->wb_sku = $wb_sku;
-                        if ($yandex_barcode) $code_compare->yandex_barcode = $yandex_barcode;
-                        if ($yandex_sku) $code_compare->yandex_sku = $yandex_sku;
+                        if ($barcode)           $code_compare->product_barcode  = $barcode;
+                        if ($ozon_barcode)      $code_compare->ozon_barcode     = $ozon_barcode;
+                        if ($ozon_sku)          $code_compare->ozon_sku         = $ozon_sku;
+                        if ($wb_barcode)        $code_compare->wb_barcode       = $wb_barcode;
+                        if ($wb_sku)            $code_compare->wb_sku           = $wb_sku;
+                        if ($yandex_barcode)    $code_compare->yandex_barcode   = $yandex_barcode;
+                        if ($yandex_sku)        $code_compare->yandex_sku       = $yandex_sku;
                         $code_compare->save();
 
                         $processed++;

@@ -72,6 +72,32 @@
         }
 
         /**
+         * Get products report
+         *
+         * @param array $skus
+         * @return array|null
+         */
+        public function getProductList(array $skus):?array
+        {
+            $client = new Client();
+            $headers = [
+                'Authorization' => $this->token,
+                'Content-Type' => 'application/json'
+            ];
+            $body = json_encode([
+                'offerIds' => $skus
+            ]);
+            $request = new Request('POST', "{$this->endpoint}/businesses/{$this->business_id}/offer-mappings", $headers, $body);
+            $response = $client->sendAsync($request)->wait();
+
+            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
+                return json_decode($response->getBody()->getContents())?->result?->offerMappings;
+            }
+
+            return null;
+        }
+
+        /**
          * Process order
          *
          * @param object $order

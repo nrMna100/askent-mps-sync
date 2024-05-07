@@ -98,7 +98,8 @@ class CodeCompareListScreen extends Screen
                 TD::make('ozon_barcode', 'Ozon')
                     ->render(function ($code){
                         $ozon = "<span class='mb-0 text-capitalize'>{$code->ozon_barcode}";
-                        if ($code->ozon_sku) $ozon .= "<span class='text-muted d-block'>{$code->ozon_sku}</span>";
+                        if ($code->ozon_sku) $ozon .= "<span class='text-muted d-block'>SKU - {$code->ozon_sku}</span>";
+                        if ($code->ozon_id) $ozon .= "<span class='text-muted d-block'>ID - {$code->ozon_id}</span>";
                         $ozon .= "</span>";
 
                         return $ozon;
@@ -106,7 +107,8 @@ class CodeCompareListScreen extends Screen
                 TD::make('wb_barcode', 'WildBerries')
                     ->render(function ($code){
                         $wb = "<span class='mb-0 text-capitalize'>{$code->wb_barcode}";
-                        if ($code->wb_sku) $wb .= "<span class='text-muted d-block'>{$code->wb_sku}</span>";
+                        if ($code->wb_sku) $wb .= "<span class='text-muted d-block'>SKU - {$code->wb_sku}</span>";
+                        if ($code->wb_id) $wb .= "<span class='text-muted d-block'>ID - {$code->wb_id}</span>";
                         $wb .= "</span>";
 
                         return $wb;
@@ -114,7 +116,8 @@ class CodeCompareListScreen extends Screen
                 TD::make('yandex_barcode', 'Yandex.market')
                     ->render(function ($code){
                         $yandex = "<span class='mb-0 text-capitalize'>{$code->yandex_barcode}";
-                        if ($code->yandex_sku) $yandex .= "<span class='text-muted d-block'>{$code->yandex_sku}</span>";
+                        if ($code->yandex_sku) $yandex .= "<span class='text-muted d-block'>SKU - {$code->yandex_sku}</span>";
+                        if ($code->yandex_id) $yandex .= "<span class='text-muted d-block'>ID - {$code->yandex_id}</span>";
                         $yandex .= "</span>";
 
                         return $yandex;

@@ -38,8 +38,8 @@ class UpdateProductsFromMarketplace extends Command
                 $helper = new WildberriesHelper($source->token);
                 $products = $helper->getProducts();
                 foreach ($products as $product) {
-                    $old_price = $product->sizes[0]->price;
-                    $price = $product->sizes[0]->discountedPrice;
+                    $old_price  = $product->sizes[0]->price;
+                    $price      = $product->sizes[0]->discountedPrice;
 
                     $product_id = CodeCompare::where('wb_sku', $product->nmID)->first()?->product_id;
                     if ($product_id) {
@@ -76,10 +76,10 @@ class UpdateProductsFromMarketplace extends Command
                         $prices = ProductPrice::where('product_id', $code->product_id)->firstOrNew();
                         $prices
                             ->fill([
-                                'product_id' => $code->product_id,
-                                'ozon_price' => $price,
-                                'ozon_discount' => round(($old_price - $price) * 100 / $old_price),
-                                'ozon_old_price' => $old_price
+                                'product_id'        => $code->product_id,
+                                'ozon_price'        => $price,
+                                'ozon_discount'     => round(($old_price - $price) * 100 / $old_price),
+                                'ozon_old_price'    => $old_price
                             ])
                             ->save();
                         $stocks = ProductStock::where('product_id', $code->product_id)->first();
