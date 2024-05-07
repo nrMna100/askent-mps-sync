@@ -164,13 +164,14 @@
          */
         public function processOrder(object $order):void
         {
-            if (!Order::where('source', 'WildBerries')->where('external_id', $order->nmId)->exists()) {
+            if (!Order::where('source', 'WildBerries')->where('external_id', $order->srid)->exists()) {
                 $o = new Order();
                 $o->fill([
-                    'external_id'           => $order->nmId,
-                    'external_created_at'   => Carbon::parse($order->createdAt),
-                    'total'                 => $order->price,
-                    'product_sku'           => $order->skus[0],
+                    'external_id'           => $order->srid,
+                    'external_created_at'   => Carbon::parse($order->date),
+                    'total'                 => $order->finishedPrice,
+                    'product_sku'           => $order->nmId,
+                    'product_barcode'       => $order->supplierArticle,
                     'source'                => 'WildBerries',
                     'payload'               => json_encode($order)
                 ]);
