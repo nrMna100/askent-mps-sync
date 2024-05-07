@@ -668,49 +668,49 @@ class ProductListScreen extends Screen
                 Alert::error('В файле не найдена колонка с артикулом товара - "barcode"');
             }
             else {
-                $brand_id_index = array_search('brand_id', $headers);
-                $barcode_index = array_search('barcode', $headers);
-                $sku_index = array_search('sku', $headers);
-                $category_index = array_search('category', $headers);
-                $type_index = array_search('type', $headers);
-                $gender_index = array_search('gender', $headers);
-                $count_index = array_search('count', $headers);
-                $price_index = array_search('price', $headers);
-                $min_price_index = array_search('min_price', $headers);
-                $discount_index = array_search('discount', $headers);
-                $mp_available_index = array_search('mp_available', $headers);
-                $image_index = array_search('image', $headers);
-                $ozon_barcode_index = array_search('ozon_barcode', $headers);
-                $ozon_sku_index = array_search('ozon_sku', $headers);
-                $wb_barcode_index = array_search('wb_barcode', $headers);
-                $wb_sku_index = array_search('wb_sku', $headers);
-                $yandex_barcode_index = array_search('yandex_barcode', $headers);
-                $yandex_sku_index = array_search('yandex_sku', $headers);
+                $brand_id_index         = array_search('brand_id', $headers);
+                $barcode_index          = array_search('barcode', $headers);
+                $sku_index              = array_search('sku', $headers);
+                $category_index         = array_search('category', $headers);
+                $type_index             = array_search('type', $headers);
+                $gender_index           = array_search('gender', $headers);
+                $count_index            = array_search('count', $headers);
+                $price_index            = array_search('price', $headers);
+                $min_price_index        = array_search('min_price', $headers);
+                $discount_index         = array_search('discount', $headers);
+                $mp_available_index     = array_search('mp_available', $headers);
+                $image_index            = array_search('image', $headers);
+                $ozon_barcode_index     = array_search('ozon_barcode', $headers);
+                $ozon_sku_index         = array_search('ozon_sku', $headers);
+                $wb_barcode_index       = array_search('wb_barcode', $headers);
+                $wb_sku_index           = array_search('wb_sku', $headers);
+                $yandex_barcode_index   = array_search('yandex_barcode', $headers);
+                $yandex_sku_index       = array_search('yandex_sku', $headers);
 
                 foreach ($rows as $row) {
                     if ( $barcode_index === false || !$row[$barcode_index] ) {
                         $skipped++;
                     }
                     else {
-                        $brand_id       = (int)preg_replace("/[^0-9]/", '', $row[$brand_id_index]);
-                        $barcode        = preg_replace("/^[a-zа-яё\d]{1}[a-zа-яё\d\s]*[a-zа-яё\d]{1}$/i", '', $row[$barcode_index]);
-                        $sku            = (int)preg_replace("/[^0-9]/", '', $row[$sku_index]);
-                        $category       = preg_replace("/^[a-zа-яё\d]{1}[a-zа-яё\d\s]*[a-zа-яё\d]{1}$/i", '', $row[$category_index]);
-                        $type           = preg_replace("/^[a-zа-яё\d]{1}[a-zа-яё\d\s]*[a-zа-яё\d]{1}$/i", '', $row[$type_index]);
-                        $gender         = $row[$gender_index] ? preg_replace("/[^A-Za-z0-9]/", '', $row[$gender_index]) : null;
-                        $count          = (int)preg_replace("/[^0-9\.]/", '', $row[$count_index]);
-                        $price          = (float)preg_replace("/[^0-9\.]/", '', $row[$price_index]);
-                        $min_price      = (float)preg_replace("/[^0-9\.]/", '', $row[$min_price_index]);
-                        $discount       = (float)preg_replace("/[^0-9\.]/", '', $row[$discount_index]);
-                        $mp_available   = $mp_available_index && $row[$mp_available_index] ? (boolean)preg_replace("/[^0-9\.]/", '', $row[$mp_available_index]) : null;
+                        $brand_id       = $this->processCellValue($row, $brand_id_index, 1);
+                        $barcode        = $this->processCellValue($row, $barcode_index);
+                        $sku            = $this->processCellValue($row, $sku_index, 1);
+                        $category       = $this->processCellValue($row, $category_index);
+                        $type           = $this->processCellValue($row, $type_index);
+                        $gender         = $this->processCellValue($row, $gender_index, 3);
+                        $count          = $this->processCellValue($row, $count_index, 1);
+                        $price          = $this->processCellValue($row, $price_index, 2);
+                        $min_price      = $this->processCellValue($row, $min_price_index, 2);
+                        $discount       = $this->processCellValue($row, $discount_index, 2);
+                        $mp_available   = (boolean)$this->processCellValue($row, $mp_available_index, 1);
                         $image          = $row[$image_index] ?? null;
 
-                        $ozon_barcode   = $ozon_barcode_index && $row[$ozon_barcode_index] ? preg_replace("/^[a-zа-яё\d]{1}[a-zа-яё\d\s]*[a-zа-яё\d]{1}$/i", '', $row[$ozon_barcode_index]) : null;
-                        $ozon_sku       = $ozon_sku_index && $row[$ozon_sku_index] ? preg_replace("/[^0-9]/", '', $row[$ozon_sku_index]) : null;
-                        $wb_barcode     = $wb_barcode_index && $row[$wb_barcode_index] ? preg_replace("/^[a-zа-яё\d]{1}[a-zа-яё\d\s]*[a-zа-яё\d]{1}$/i", '', $row[$wb_barcode_index]) : null;
-                        $wb_sku         = $wb_sku_index && $row[$wb_sku_index] ? preg_replace("/[^0-9]/", '', $row[$wb_sku_index]) : null;
-                        $yandex_barcode = $yandex_barcode_index && $row[$yandex_barcode_index] ? preg_replace("/^[a-zа-яё\d]{1}[a-zа-яё\d\s]*[a-zа-яё\d]{1}$/i", '', $row[$yandex_barcode_index]) : null;
-                        $yandex_sku     = $yandex_sku_index && $row[$yandex_sku_index] ? preg_replace("/[^0-9]/", '', $row[$yandex_sku_index]) : null;
+                        $ozon_barcode   = $this->processCellValue($row, $ozon_barcode_index);
+                        $ozon_sku       = $this->processCellValue($row, $ozon_sku_index, 1);
+                        $wb_barcode     = $this->processCellValue($row, $wb_barcode_index);
+                        $wb_sku         = $this->processCellValue($row, $wb_sku_index, 1);
+                        $yandex_barcode = $this->processCellValue($row, $yandex_barcode_index);
+                        $yandex_sku     = $this->processCellValue($row, $yandex_sku_index, 1);
 
                         $product = Product::where('barcode', $barcode)->firstOrNew();
                         $product->fill([
@@ -972,6 +972,29 @@ class ProductListScreen extends Screen
     private function priceFormat(string|int|null $price):?string
     {
         if ($price) return number_format($price, 0, '', ' ') . ' ₽';
+        return null;
+    }
+
+    /**
+     * @param array $data
+     * @param int|null $index
+     * @param int $type 0 = string, 1 = int, 2 = float, 3 = alphanumeric
+     * @return string|int|float|null
+     */
+    private function processCellValue(array $data, int $index = null, int $type = 0):string|int|float|null
+    {
+        if ($index && isset($data[$index]) && $data[$index]) {
+            if ($type === 1) {
+                return (int)preg_replace("/[^0-9]/", '', $data[$index]);
+            } elseif ($type === 2) {
+                return (float)preg_replace("/[^0-9\.]/", '', $data[$index]);
+            } elseif ($type === 3) {
+                return preg_replace("/[^A-Za-z0-9]/", '', $data[$index]);
+            } else {
+                return preg_replace("/^[a-zа-яё\d]{1}[a-zа-яё\d\s]*[a-zа-яё\d]{1}$/i", '', $data[$index]);
+            }
+        }
+
         return null;
     }
 }
