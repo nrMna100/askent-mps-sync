@@ -5,6 +5,7 @@
     use App\Models\CodeCompare;
     use App\Models\Order;
     use App\Models\Product;
+    use App\Models\ProductChange;
     use App\Models\ProductStock;
     use Carbon\Carbon;
     use GuzzleHttp\Client;
@@ -260,6 +261,7 @@
                 if ($stocks) {
                     foreach ($stocks as $stock) {
                         $product_id = CodeCompare::where('wb_sku', $stock->nmId)->first()?->product_id;
+                        $current_quantity = 0;
 
                         if ($product_id) {
                             $product_stocks = ProductStock::where('product_id', $product_id)->firstOrNew();
@@ -268,6 +270,7 @@
                                 $quantity           = $product_stocks->wb_fbo[$stock->nmId]['quantity'] ?? 0;
                                 $inWayToClient      = $product_stocks->wb_fbo[$stock->nmId]['inWayToClient'] ?? 0;
                                 $inWayFromClient    = $product_stocks->wb_fbo[$stock->nmId]['inWayFromClient'] ?? 0;
+                                $current_quantity   = $quantity;
 
                                 $product_stocks->wb_fbo[$stock->nmId] = [
                                     'warehouseName'     => $stock->warehouseName,
@@ -296,8 +299,14 @@
                                     ]
                                 ];
                             }
-
                             $product_stocks->save();
+
+                            ProductChange::create([
+                                'source'        => 'WildBerries',
+                                'product_id'    => $product_id,
+                                'description'   => 'FBO склад',
+                                'context'       => "{$current_quantity} ➞ {$stock->quantity}",
+                            ]);
                         }
                     }
                 }
@@ -323,9 +332,21 @@
                         $product = Product::where('sku', $stock->sku)->first();
                         if ($product) {
                             $product_stocks = ProductStock::where('product_id', $product->id)->firstOrNew();
-                            $product_stocks->wb_fbs = $stock->amount;
-                            $product_stocks->product_id = $product->id;
-                            $product_stocks->save();
+
+                            if ($product_stocks->wb_fbs != $stock->amount) {
+                                $current_stock = $product_stocks->wb_fbs ?? 0;
+                                ProductChange::create([
+                                    'source'        => 'WildBerries',
+                                    'product_id'    => $product->id,
+                                    'description'   => 'FBS склад',
+                                    'context'       => "{$current_stock} ➞ {$stock->amount}",
+                                ]);
+                            }
+
+                            $product_stocks->fill([
+                                'wb_fbs' => $stock->amount,
+                                'product_id' => $product->id
+                            ])->save();
                         }
                     }
                 }

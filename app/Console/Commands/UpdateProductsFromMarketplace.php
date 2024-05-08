@@ -7,6 +7,7 @@ use App\Helpers\WildberriesHelper;
 use App\Helpers\YandexMarketHelper;
 use App\Models\CodeCompare;
 use App\Models\OrderSource;
+use App\Models\ProductChange;
 use App\Models\ProductPrice;
 use App\Models\ProductStock;
 use Illuminate\Console\Command;
@@ -84,6 +85,14 @@ class UpdateProductsFromMarketplace extends Command
                             ->save();
                         $stocks = ProductStock::where('product_id', $code->product_id)->first();
                         if ($stocks) {
+                            $current_stock = $product_stocks->ozon_fbs ?? 0;
+                            ProductChange::create([
+                                'source'        => 'Ozon',
+                                'product_id'    => $product->id,
+                                'description'   => 'FBS склад',
+                                'context'       => "{$current_stock} ➞ {$product->stocks->present}",
+                            ]);
+
                             $stocks->ozon_fbs = $product->stocks->present;
                             $stocks->save();
                         }
@@ -111,6 +120,10 @@ class UpdateProductsFromMarketplace extends Command
                                         if ($stocks) {
                                             $ya_fbo_stock = 0;
                                             $ya_fbs_stock = 0;
+
+                                            $current_fbs_stock = $stocks->yandex_market_fbs;
+                                            $current_fbo_stock = $stocks->yandex_market_fbo;
+
                                             if (isset($product->warehouses) && is_array($product->warehouses)) {
                                                 foreach ($product->warehouses as $warehouse) {
                                                     if (isset($warehouse->stocks) && is_array($warehouse->stocks)) {
@@ -128,6 +141,23 @@ class UpdateProductsFromMarketplace extends Command
                                             $stocks->yandex_market_fbs = $ya_fbs_stock;
                                             $stocks->yandex_market_fbo = $ya_fbo_stock;
                                             $stocks->save();
+
+                                            if ($current_fbs_stock != $ya_fbs_stock) {
+                                                ProductChange::create([
+                                                    'source'        => 'Yandex.Market',
+                                                    'product_id'    => $product->id,
+                                                    'description'   => 'FBS склад',
+                                                    'context'       => "{$current_fbs_stock} ➞ {$ya_fbs_stock}",
+                                                ]);
+                                            }
+                                            if ($current_fbo_stock != $ya_fbo_stock) {
+                                                ProductChange::create([
+                                                    'source'        => 'Yandex.Market',
+                                                    'product_id'    => $product->id,
+                                                    'description'   => 'FBO склад',
+                                                    'context'       => "{$current_fbo_stock} ➞ {$ya_fbo_stock}",
+                                                ]);
+                                            }
                                         }
                                     }
                                 }

@@ -34,6 +34,10 @@ class PlatformProvider extends OrchidServiceProvider
     public function menu(): array
     {
         return [
+            Menu::make('История изменений')
+                ->icon('activity')
+                ->route('platform.products.changes'),
+
             Menu::make('Список заказов')
                 ->icon('cart-check')
                 ->route('platform.orders'),
@@ -51,7 +55,7 @@ class PlatformProvider extends OrchidServiceProvider
                 ->icon('bs.people')
                 ->route('platform.systems.users')
                 ->permission('platform.systems.users')
-                ->title(__('Access Controls')),
+                ->title('Контроль доступа'),
 
             Menu::make(__('Roles'))
                 ->icon('bs.shield')

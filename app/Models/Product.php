@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Orchid\Filters\Filterable;
 use Orchid\Platform\Concerns\Sortable;
 use Orchid\Screen\AsSource;
+use Ramsey\Collection\Collection;
 
 class Product extends Model
 {
@@ -59,6 +60,14 @@ class Product extends Model
     public function brand()
     {
         return $this->hasOne(Brand::class, 'id', 'brand_id')->first();
+    }
+
+    /**
+     * Return linked code changes
+     */
+    public function changes()
+    {
+        return $this->hasMany(ProductChange::class, 'product_id', 'id');
     }
 
     /**
