@@ -38,7 +38,7 @@ class OrderInfoScreen extends Screen
         if ($order?->source) {
             $product_code = match($order->source) {
                 'Ozon' => CodeCompare::where('ozon_sku', $order->product_sku)->first()?->product_barcode,
-                'WildBerries' => CodeCompare::where('wb_sku', $order->product_barcode)->first()?->product_barcode,
+                'WildBerries' => CodeCompare::where('wb_barcode', $order->product_barcode)->first()?->product_barcode,
                 'Яндекс.Маркет' => CodeCompare::where('yandex_barcode', $order->product_barcode)->first()?->product_barcode,
             };
         }
