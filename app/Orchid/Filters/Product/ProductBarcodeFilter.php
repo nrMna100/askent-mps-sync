@@ -37,7 +37,7 @@
          */
         public function run(Builder $builder): Builder
         {
-            return $builder->where('barcode', $this->request->get('barcode'));
+            return $builder->where('barcode', 'LIKE', "%{$this->request->get('barcode')}%");
         }
 
         /**

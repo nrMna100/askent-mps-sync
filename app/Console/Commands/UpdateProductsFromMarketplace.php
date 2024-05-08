@@ -7,6 +7,7 @@ use App\Helpers\WildberriesHelper;
 use App\Helpers\YandexMarketHelper;
 use App\Models\CodeCompare;
 use App\Models\OrderSource;
+use App\Models\Product;
 use App\Models\ProductChange;
 use App\Models\ProductPrice;
 use App\Models\ProductStock;
@@ -85,7 +86,7 @@ class UpdateProductsFromMarketplace extends Command
                             ->save();
                         $stocks = ProductStock::where('product_id', $code->product_id)->first();
                         if ($stocks) {
-                            $current_stock = $product_stocks->ozon_fbs ?? 0;
+                            $current_stock = $stocks->ozon_fbs ?? 0;
                             if ($current_stock != $product->stocks->present) {
                                 ProductChange::create([
                                     'source' => 'Ozon',
@@ -104,7 +105,8 @@ class UpdateProductsFromMarketplace extends Command
             if ($source->name === 'Яндекс.Маркет') {
                 $helper = new YandexMarketHelper($source->token, $source->login);
 
-                DB::table('products')->orderBy('id')->chunk(500, function ($products) use ($helper) {
+                DB::table('products')->orderBy('id')
+                    ->chunk(500, function ($products) use ($helper) {
                     $skus = $products
                         ->where('sku', '!=', '0')
                         ->where('sku', '!=', null)
@@ -114,56 +116,54 @@ class UpdateProductsFromMarketplace extends Command
                     if ($ya_products) {
                         foreach ($ya_products as $product) {
                             if (isset($product->shopSku)) {
-                                $codes = CodeCompare::where('yandex_sku', $product->shopSku)->first();
-                                if ($codes) {
-                                    if ($codes->product_id) {
-                                        $prices = ProductPrice::where('product_id', $codes->product_id)->first();
-                                        if ($prices && isset($product->price)) {
-                                            $prices->ya_market_price = $product->price;
-                                            $prices->save();
-                                        }
-                                        $stocks = ProductStock::where('product_id', $codes->product_id)->first();
-                                        if ($stocks) {
-                                            $ya_fbo_stock = 0;
-                                            $ya_fbs_stock = 0;
+                                $p = Product::where('sku', $product->shopSku)->first();
+                                if ($p) {
+                                    $prices = ProductPrice::where('product_id', $p->id)->first();
+                                    if ($prices && isset($product->price)) {
+                                        $prices->ya_market_price = $product->price;
+                                        $prices->save();
+                                    }
+                                    $stocks = ProductStock::where('product_id', $p->id)->first();
+                                    if ($stocks) {
+                                        $ya_fbo_stock = 0;
+                                        $ya_fbs_stock = 0;
 
-                                            $current_fbs_stock = $stocks->yandex_market_fbs;
-                                            $current_fbo_stock = $stocks->yandex_market_fbo;
+                                        $current_fbs_stock = $stocks->yandex_market_fbs;
+                                        $current_fbo_stock = $stocks->yandex_market_fbo;
 
-                                            if (isset($product->warehouses) && is_array($product->warehouses)) {
-                                                foreach ($product->warehouses as $warehouse) {
-                                                    if (isset($warehouse->stocks) && is_array($warehouse->stocks)) {
-                                                        foreach ($warehouse->stocks as $stock) {
-                                                            if ($stock->type === 'AVAILABLE') {
-                                                                $ya_fbs_stock = $stock->count ?? 0;
-                                                            }
-                                                            if ($stock->type === 'FREEZE') {
-                                                                $ya_fbo_stock = $stock->count ?? 0;
-                                                            }
+                                        if (isset($product->warehouses) && is_array($product->warehouses)) {
+                                            foreach ($product->warehouses as $warehouse) {
+                                                if (isset($warehouse->stocks) && is_array($warehouse->stocks)) {
+                                                    foreach ($warehouse->stocks as $stock) {
+                                                        if ($stock->type === 'AVAILABLE') {
+                                                            $ya_fbs_stock = $stock->count ?? 0;
+                                                        }
+                                                        if ($stock->type === 'FREEZE') {
+                                                            $ya_fbo_stock = $stock->count ?? 0;
                                                         }
                                                     }
                                                 }
                                             }
-                                            $stocks->yandex_market_fbs = $ya_fbs_stock;
-                                            $stocks->yandex_market_fbo = $ya_fbo_stock;
-                                            $stocks->save();
+                                        }
+                                        $stocks->yandex_market_fbs = $ya_fbs_stock;
+                                        $stocks->yandex_market_fbo = $ya_fbo_stock;
+                                        $stocks->save();
 
-                                            if ($current_fbs_stock != $ya_fbs_stock) {
-                                                ProductChange::create([
-                                                    'source'        => 'Yandex.Market',
-                                                    'product_id'    => $codes->product_id,
-                                                    'description'   => 'FBS склад',
-                                                    'context'       => "{$current_fbs_stock} ➞ {$ya_fbs_stock}",
-                                                ]);
-                                            }
-                                            if ($current_fbo_stock != $ya_fbo_stock) {
-                                                ProductChange::create([
-                                                    'source'        => 'Yandex.Market',
-                                                    'product_id'    => $codes->product_id,
-                                                    'description'   => 'FBO склад',
-                                                    'context'       => "{$current_fbo_stock} ➞ {$ya_fbo_stock}",
-                                                ]);
-                                            }
+                                        if ($current_fbs_stock != $ya_fbs_stock) {
+                                            ProductChange::create([
+                                                'source'        => 'Yandex.Market',
+                                                'product_id'    => $p->id,
+                                                'description'   => 'FBS склад',
+                                                'context'       => "{$current_fbs_stock} ➞ {$ya_fbs_stock}",
+                                            ]);
+                                        }
+                                        if ($current_fbo_stock != $ya_fbo_stock) {
+                                            ProductChange::create([
+                                                'source'        => 'Yandex.Market',
+                                                'product_id'    => $p->id,
+                                                'description'   => 'FBO склад',
+                                                'context'       => "{$current_fbo_stock} ➞ {$ya_fbo_stock}",
+                                            ]);
                                         }
                                     }
                                 }

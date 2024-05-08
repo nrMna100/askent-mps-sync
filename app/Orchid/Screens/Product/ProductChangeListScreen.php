@@ -3,6 +3,7 @@
 namespace App\Orchid\Screens\Product;
 
 use App\Models\ProductChange;
+use App\Orchid\Layouts\Product\ProductChangeListLayout;
 use Illuminate\Support\Carbon;
 use Orchid\Screen\Action;
 use Orchid\Screen\Components\Cells\DateTimeSplit;
@@ -20,7 +21,7 @@ class ProductChangeListScreen extends Screen
     public function query(): iterable
     {
         return [
-            'updates' => ProductChange::paginate(20)
+            'updates' => ProductChange::defaultSort('created_at', 'DESC')->paginate(20)
         ];
     }
 
@@ -52,19 +53,7 @@ class ProductChangeListScreen extends Screen
     public function layout(): iterable
     {
         return [
-            Layout::table('updates', [
-                TD::make('source', 'Источник'),
-                TD::make('created_at', 'Время')->render(function ($update) {
-                    $date = Carbon::parse($update->created_at, 'Europe/Moscow');
-                    return sprintf('<time class="mb-0 text-capitalize">%s<span class="text-muted d-block">%s</span></time>',
-                        $date->translatedFormat('M j, Y'),
-                        $date->translatedFormat('D, h:i'),
-                    );
-                }),
-                TD::make('product_id', 'Продукт'),
-                TD::make('description', 'Описание'),
-                TD::make('context', 'Изменения'),
-            ])
+            ProductChangeListLayout::class,
         ];
     }
 }
