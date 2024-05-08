@@ -35,21 +35,9 @@ class test extends Command
      */
     public function handle()
     {
+        /*
         $source = OrderSource::where('name', 'Яндекс.Маркет')->first();
         $helper = new YandexMarketHelper($source->token, $source->login);
-
-        /*
-        $skus = Product::where('sku', '!=', null)->take(500)->pluck('sku')->toArray();
-        $products = $helper->getProducts($skus);
-
-        if ($products) {
-            foreach ($products as $product) {
-                $codes = CodeCompare::where('yandex_sku', $product->marketSku)->first();
-                $codes->yandex_sku = $product->shopSku;
-                $codes->save();
-            }
-        }
-        */
 
         DB::table('products')
             ->orderBy('id')
@@ -74,5 +62,26 @@ class test extends Command
                     }
                 }
             });
+        */
+        /*
+        $skus = Product::where('sku', '!=', null)->take(500)->pluck('sku')->toArray();
+        $products = $helper->getProducts($skus);
+
+        if ($products) {
+            foreach ($products as $product) {
+                $codes = CodeCompare::where('yandex_sku', $product->marketSku)->first();
+                $codes->yandex_sku = $product->shopSku;
+                $codes->save();
+            }
+        }
+        */
+
+        foreach (Product::all() as $product) {
+            $codes = CodeCompare::where('product_id', $product->id)->first();
+            $codes->fill([
+                'yandex_barcode' => $product->barode,
+                'yandex_sku' => $product->sku
+            ])->save();
+        }
     }
 }
