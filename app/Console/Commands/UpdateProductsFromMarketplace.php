@@ -166,7 +166,6 @@ class UpdateProductsFromMarketplace extends Command
                     }
                 });
             }
-
         }
     }
 }

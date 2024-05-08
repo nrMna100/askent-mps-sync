@@ -9,6 +9,7 @@ use App\Models\CodeCompare;
 use App\Models\Order;
 use App\Models\OrderSource;
 use App\Models\Product;
+use App\Models\ProductChange;
 use App\Models\ProductPrice;
 use App\Models\ProductStock;
 use Illuminate\Console\Command;
@@ -35,6 +36,14 @@ class test extends Command
      */
     public function handle()
     {
+        foreach (OrderSource::all() as $source) {
+            if ($source->name === 'WildBerries') {
+                $helper = new WildberriesHelper($source->token);
+                $helper->syncFboStocks();
+                $helper->syncFbsStocks();
+            }
+        }
+
         /*
         $source = OrderSource::where('name', 'Яндекс.Маркет')->first();
         $helper = new YandexMarketHelper($source->token, $source->login);
@@ -75,13 +84,5 @@ class test extends Command
             }
         }
         */
-
-        foreach (Product::all() as $product) {
-            $codes = CodeCompare::where('product_id', $product->id)->first();
-            $codes->fill([
-                'yandex_barcode' => $product->barcode,
-                'yandex_sku' => $product->sku
-            ])->save();
-        }
     }
 }
