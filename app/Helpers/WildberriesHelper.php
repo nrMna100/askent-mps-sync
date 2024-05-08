@@ -318,8 +318,12 @@
         {
             DB::table('products')
                 ->orderBy('id')
-                ->chunk(200, function ($products) {
-                    $skus = $products->where('sku', '!=', '0')->pluck('sku')->toArray();
+                ->chunk(500, function ($products) {
+                    $skus = $products
+                        ->where('sku', '!=', '0')
+                        ->where('sku', '!=', null)
+                        ->pluck('sku')
+                        ->toArray();
 
                     $client = new Client();
                     $headers = [
