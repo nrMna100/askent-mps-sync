@@ -77,7 +77,7 @@ class OrderListScreen extends Screen
                         $codes = null;
                         switch ($order->source) {
                             case 'WildBerries':
-                                $codes = CodeCompare::where('wb_sku', $order->external_id)
+                                $codes = CodeCompare::where('wb_barcode', $order->product_barcode)
                                     ->first();
                                 break;
                             case 'Ozon':
