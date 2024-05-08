@@ -79,7 +79,7 @@ class test extends Command
         foreach (Product::all() as $product) {
             $codes = CodeCompare::where('product_id', $product->id)->first();
             $codes->fill([
-                'yandex_barcode' => $product->barode,
+                'yandex_barcode' => $product->barcode,
                 'yandex_sku' => $product->sku
             ])->save();
         }
