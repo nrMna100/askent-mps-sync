@@ -151,7 +151,7 @@ class UpdateProductsFromMarketplace extends Command
                                             if ($current_fbs_stock != $ya_fbs_stock) {
                                                 ProductChange::create([
                                                     'source'        => 'Yandex.Market',
-                                                    'product_id'    => $product->id,
+                                                    'product_id'    => $codes->product_id,
                                                     'description'   => 'FBS склад',
                                                     'context'       => "{$current_fbs_stock} ➞ {$ya_fbs_stock}",
                                                 ]);
@@ -159,7 +159,7 @@ class UpdateProductsFromMarketplace extends Command
                                             if ($current_fbo_stock != $ya_fbo_stock) {
                                                 ProductChange::create([
                                                     'source'        => 'Yandex.Market',
-                                                    'product_id'    => $product->id,
+                                                    'product_id'    => $codes->product_id,
                                                     'description'   => 'FBO склад',
                                                     'context'       => "{$current_fbo_stock} ➞ {$ya_fbo_stock}",
                                                 ]);
