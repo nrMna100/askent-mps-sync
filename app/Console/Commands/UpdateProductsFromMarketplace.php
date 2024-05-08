@@ -105,7 +105,11 @@ class UpdateProductsFromMarketplace extends Command
                 $helper = new YandexMarketHelper($source->token, $source->login);
 
                 DB::table('products')->orderBy('id')->chunk(500, function ($products) use ($helper) {
-                    $skus = $products->where('sku', '!=', '0')->pluck('sku')->toArray();
+                    $skus = $products
+                        ->where('sku', '!=', '0')
+                        ->where('sku', '!=', null)
+                        ->pluck('sku')
+                        ->toArray();
                     $ya_products = $helper->getProducts($skus);
                     if ($ya_products) {
                         foreach ($ya_products as $product) {
