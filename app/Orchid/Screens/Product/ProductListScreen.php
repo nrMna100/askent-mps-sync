@@ -406,7 +406,7 @@ class ProductListScreen extends Screen
                             $prices .= ' [';
                             $prices .= $mp_prices?->wb_old_price ? $this->priceFormat($mp_prices->wb_old_price) : 0;
                             $prices .= ', ';
-                            $prices .= $mp_prices?->ozon_old_price ? $this->priceFormat($mp_prices->ozon_old_price) : 0 . ' | ';
+                            $prices .= $mp_prices?->ozon_old_price ? $this->priceFormat($mp_prices->ozon_old_price) : 0;
                             $prices .= ', ';
                             $prices .= $mp_prices?->ya_market_old_price ? $this->priceFormat($mp_prices->ya_market_old_price) : 0;
                             $prices .= ']';
