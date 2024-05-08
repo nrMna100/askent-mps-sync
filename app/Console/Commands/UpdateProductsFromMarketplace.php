@@ -128,8 +128,8 @@ class UpdateProductsFromMarketplace extends Command
                                         $ya_fbo_stock = 0;
                                         $ya_fbs_stock = 0;
 
-                                        $current_fbs_stock = $stocks->yandex_market_fbs;
-                                        $current_fbo_stock = $stocks->yandex_market_fbo;
+                                        $current_fbs_stock = $stocks->yandex_market_fbs ?? 0;
+                                        $current_fbo_stock = $stocks->yandex_market_fbo ?? 0;
 
                                         if (isset($product->warehouses) && is_array($product->warehouses)) {
                                             foreach ($product->warehouses as $warehouse) {
