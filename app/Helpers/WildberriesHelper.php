@@ -10,6 +10,7 @@
     use Carbon\Carbon;
     use GuzzleHttp\Client;
     use GuzzleHttp\Psr7\Request;
+    use Illuminate\Support\Facades\DB;
 
     class WildberriesHelper
 	{
@@ -315,41 +316,46 @@
 
         public function syncFbsStocks():void
         {
-            $barcodes = Product::pluck('sku');
-            $client = new Client();
-            $headers = [
-                'Authorization' => $this->token,
-                'Content-Type' => 'application/json'
-            ];
-            $body = json_encode(['skus' => $barcodes->toArray()]);
-            $request = new Request('POST', "{$this->suppliers_endpoint}/api/v3/stocks/162167", $headers, $body);
-            $response = $client->sendAsync($request)->wait();
+            DB::table('products')
+                ->orderBy('id')
+                ->chunk(200, function ($products) {
+                    $skus = $products->where('sku', '!=', '0')->pluck('sku')->toArray();
 
-            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
-                $stocks = json_decode($response->getBody()->getContents())?->stocks;
-                if ($stocks) {
-                    foreach ($stocks as $stock) {
-                        $product = Product::where('sku', $stock->sku)->first();
-                        if ($product) {
-                            $product_stocks = ProductStock::where('product_id', $product->id)->firstOrNew();
+                    $client = new Client();
+                    $headers = [
+                        'Authorization' => $this->token,
+                        'Content-Type' => 'application/json'
+                    ];
+                    $body = json_encode(['skus' => $skus]);
+                    $request = new Request('POST', "{$this->suppliers_endpoint}/api/v3/stocks/162167", $headers, $body);
+                    $response = $client->sendAsync($request)->wait();
 
-                            if ($product_stocks->wb_fbs != $stock->amount) {
-                                $current_stock = $product_stocks->wb_fbs ?? 0;
-                                ProductChange::create([
-                                    'source'        => 'WildBerries',
-                                    'product_id'    => $product->id,
-                                    'description'   => 'FBS склад',
-                                    'context'       => "{$current_stock} ➞ {$stock->amount}",
-                                ]);
+                    if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
+                        $stocks = json_decode($response->getBody()->getContents())?->stocks;
+                        if ($stocks) {
+                            foreach ($stocks as $stock) {
+                                $product = Product::where('sku', $stock->sku)->first();
+                                if ($product) {
+                                    $product_stocks = ProductStock::where('product_id', $product->id)->firstOrNew();
+
+                                    if ($product_stocks->wb_fbs != $stock->amount) {
+                                        $current_stock = $product_stocks->wb_fbs ?? 0;
+                                        ProductChange::create([
+                                            'source'        => 'WildBerries',
+                                            'product_id'    => $product->id,
+                                            'description'   => 'FBS склад',
+                                            'context'       => "{$current_stock} ➞ {$stock->amount}",
+                                        ]);
+                                    }
+
+                                    $product_stocks->fill([
+                                        'wb_fbs' => $stock->amount,
+                                        'product_id' => $product->id
+                                    ])->save();
+                                }
                             }
-
-                            $product_stocks->fill([
-                                'wb_fbs' => $stock->amount,
-                                'product_id' => $product->id
-                            ])->save();
                         }
                     }
-                }
-            }
+                });
         }
 	}
