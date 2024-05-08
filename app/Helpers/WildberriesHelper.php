@@ -302,12 +302,14 @@
                             }
                             $product_stocks->save();
 
-                            ProductChange::create([
-                                'source'        => 'WildBerries',
-                                'product_id'    => $product_id,
-                                'description'   => 'FBO склад',
-                                'context'       => "{$current_quantity} ➞ {$stock->quantity}",
-                            ]);
+                            if ($current_quantity != $stock->quantity) {
+                                ProductChange::create([
+                                    'source' => 'WildBerries',
+                                    'product_id' => $product_id,
+                                    'description' => 'FBO склад',
+                                    'context' => "{$current_quantity} ➞ {$stock->quantity}",
+                                ]);
+                            }
                         }
                     }
                 }
@@ -344,12 +346,15 @@
 
                                     if ($product_stocks->wb_fbs != $stock->amount) {
                                         $current_stock = $product_stocks->wb_fbs ?? 0;
-                                        ProductChange::create([
-                                            'source'        => 'WildBerries',
-                                            'product_id'    => $product->id,
-                                            'description'   => 'FBS склад',
-                                            'context'       => "{$current_stock} ➞ {$stock->amount}",
-                                        ]);
+
+                                        if ($current_stock != $stock->amount) {
+                                            ProductChange::create([
+                                                'source' => 'WildBerries',
+                                                'product_id' => $product->id,
+                                                'description' => 'FBS склад',
+                                                'context' => "{$current_stock} ➞ {$stock->amount}",
+                                            ]);
+                                        }
                                     }
 
                                     $product_stocks->fill([

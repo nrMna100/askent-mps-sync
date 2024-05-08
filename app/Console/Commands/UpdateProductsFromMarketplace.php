@@ -86,12 +86,14 @@ class UpdateProductsFromMarketplace extends Command
                         $stocks = ProductStock::where('product_id', $code->product_id)->first();
                         if ($stocks) {
                             $current_stock = $product_stocks->ozon_fbs ?? 0;
-                            ProductChange::create([
-                                'source'        => 'Ozon',
-                                'product_id'    => $product->id,
-                                'description'   => 'FBS склад',
-                                'context'       => "{$current_stock} ➞ {$product->stocks->present}",
-                            ]);
+                            if ($current_stock != $product->stocks->present) {
+                                ProductChange::create([
+                                    'source' => 'Ozon',
+                                    'product_id' => $code->product_id,
+                                    'description' => 'FBS склад',
+                                    'context' => "{$current_stock} ➞ {$product->stocks->present}",
+                                ]);
+                            }
 
                             $stocks->ozon_fbs = $product->stocks->present;
                             $stocks->save();
