@@ -3,6 +3,12 @@
 namespace App\Orchid\Screens\Product;
 
 use App\Models\CodeCompare;
+use App\Orchid\Filters\Product\OzonBarcodeFilter;
+use App\Orchid\Filters\Product\OzonSkuFilter;
+use App\Orchid\Filters\Product\WbBarcodeFilter;
+use App\Orchid\Filters\Product\WbSkuFilter;
+use App\Orchid\Filters\Product\YandexBarcodeFilter;
+use App\Orchid\Filters\Product\YandexSkuFilter;
 use App\Orchid\Filters\ProductCode\ProductCompareFilter;
 use App\Orchid\Layouts\ProductCode\ProductCodeSelection;
 use Illuminate\Http\Request;
@@ -28,7 +34,13 @@ class CodeCompareListScreen extends Screen
     {
         return [
             'codes' => CodeCompare::filters([
-                ProductCompareFilter::class
+                ProductCompareFilter::class,
+                WbBarcodeFilter::class,
+                WbSkuFilter::class,
+                OzonBarcodeFilter::class,
+                OzonSkuFilter::class,
+                YandexBarcodeFilter::class,
+                YandexSkuFilter::class
             ])
                 ->defaultSort('updated_at', 'DESC')
                 ->paginate(20)

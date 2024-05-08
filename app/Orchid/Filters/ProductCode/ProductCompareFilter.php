@@ -2,10 +2,8 @@
 
 	namespace App\Orchid\Filters\ProductCode;
 
-	use App\Models\Product;
     use Illuminate\Database\Eloquent\Builder;
     use Orchid\Filters\Filter;
-    use Orchid\Screen\Fields\Input;
     use Orchid\Screen\Fields\Switcher;
 
     class ProductCompareFilter extends Filter
