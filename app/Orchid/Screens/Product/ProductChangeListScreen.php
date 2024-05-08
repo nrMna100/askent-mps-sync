@@ -52,12 +52,12 @@ class ProductChangeListScreen extends Screen
     {
         return [
             Layout::table('updates', [
-                TD::make('source'),
-                TD::make('created_at')
+                TD::make('source', 'Источник'),
+                TD::make('created_at', 'Время')
                     ->usingComponent(DateTime::class),
-                TD::make('product_id'),
-                TD::make('description'),
-                TD::make('context'),
+                TD::make('product_id', 'Продукт'),
+                TD::make('description', 'Описание'),
+                TD::make('context', 'Изменения'),
             ])
         ];
     }
