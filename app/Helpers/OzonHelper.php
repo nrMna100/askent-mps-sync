@@ -143,6 +143,7 @@
                     'external_created_at'   => Carbon::parse($order->in_process_at),
                     'total'                 => $order->products[0]?->price,
                     'product_barcode'       => $order->products[0]?->offer_id,
+                    'product_sku'           => $order->products[0]?->sku,
                     'source'                => 'Ozon',
                     'payload'               => json_encode($order)
                 ]);
