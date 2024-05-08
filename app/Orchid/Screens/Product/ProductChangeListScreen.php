@@ -3,8 +3,9 @@
 namespace App\Orchid\Screens\Product;
 
 use App\Models\ProductChange;
+use Illuminate\Support\Carbon;
 use Orchid\Screen\Action;
-use Orchid\Screen\Components\Cells\DateTime;
+use Orchid\Screen\Components\Cells\DateTimeSplit;
 use Orchid\Screen\Screen;
 use Orchid\Screen\TD;
 use Orchid\Support\Facades\Layout;
@@ -53,8 +54,13 @@ class ProductChangeListScreen extends Screen
         return [
             Layout::table('updates', [
                 TD::make('source', 'Источник'),
-                TD::make('created_at', 'Время')
-                    ->usingComponent(DateTime::class),
+                TD::make('created_at', 'Время')->render(function ($update) {
+                    $date = Carbon::parse($update->created_at, 'Europe/Moscow');
+                    return sprintf('<time class="mb-0 text-capitalize">%s<span class="text-muted d-block">%s</span></time>',
+                        $date->translatedFormat('M j, Y'),
+                        $date->translatedFormat('D, h:i'),
+                    );
+                }),
                 TD::make('product_id', 'Продукт'),
                 TD::make('description', 'Описание'),
                 TD::make('context', 'Изменения'),
