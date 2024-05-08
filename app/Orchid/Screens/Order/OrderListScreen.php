@@ -81,7 +81,7 @@ class OrderListScreen extends Screen
                                     ->first();
                                 break;
                             case 'Ozon':
-                                $codes = CodeCompare::where('ozon_sku', $order->product_sku)
+                                $codes = CodeCompare::where('ozon_barcode', $order->product_barcode)
                                 ->first();
                                 break;
                             case 'Яндекс.Маркет':
