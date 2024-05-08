@@ -118,7 +118,7 @@ class UpdateProductsFromMarketplace extends Command
                                 if ($codes) {
                                     if ($codes->product_id) {
                                         $prices = ProductPrice::where('product_id', $codes->product_id)->first();
-                                        if ($prices) {
+                                        if ($prices && isset($product->price)) {
                                             $prices->ya_market_price = $product->price;
                                             $prices->save();
                                         }
