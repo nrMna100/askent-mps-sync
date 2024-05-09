@@ -50,7 +50,10 @@
                         $date->translatedFormat('D, H:i:s'),
                     );
                 }),
-                TD::make('product_id', 'Продукт'),
+                TD::make('product_id', 'Продукт')
+                    ->render(function ($change) {
+                        return $change->product()->barcode;
+                    }),
                 TD::make('description', 'Описание')
                     ->width(200)
                     ->alignRight(),
