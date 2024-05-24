@@ -26,6 +26,7 @@ class Product extends Model
         'type',
         'gender',
         'price',
+        'count',
         'min_price',
         'discount',
         'mp_available',
@@ -48,6 +49,7 @@ class Product extends Model
         'category',
         'name',
         'price',
+        'count',
         'min_price',
         'discount',
     ];
@@ -100,3 +102,4 @@ class Product extends Model
         return $this->hasOne(ProductStock::class, 'product_id', 'id')->first();
     }
 }
+

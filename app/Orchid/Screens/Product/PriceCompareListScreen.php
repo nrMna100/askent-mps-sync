@@ -3,6 +3,9 @@
 namespace App\Orchid\Screens\Product;
 
 use App\Models\ProductPrice;
+use App\Orchid\Filters\Product\ProductCode\ProductSkuFilter;
+use App\Orchid\Filters\Product\ProductPrice\ProductBarcodeFilter;
+use App\Orchid\Layouts\ProductPrice\ProductPriceSelection;
 use Orchid\Screen\Action;
 use Orchid\Screen\Screen;
 use Orchid\Screen\TD;
@@ -18,7 +21,10 @@ class PriceCompareListScreen extends Screen
     public function query(): iterable
     {
         return [
-            'prices' => ProductPrice::paginate()
+            'prices' => ProductPrice::filters([
+                ProductBarcodeFilter::class,
+                ProductSkuFilter::class,
+            ])->paginate()
         ];
     }
 
@@ -50,6 +56,7 @@ class PriceCompareListScreen extends Screen
     public function layout(): iterable
     {
         return [
+            ProductPriceSelection::class,
             Layout::table('prices', [
                 TD::make('product', 'Товар')
                     ->render(function ($price) {

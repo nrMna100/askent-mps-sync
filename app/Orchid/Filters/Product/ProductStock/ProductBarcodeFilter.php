@@ -1,12 +1,13 @@
 <?php
 
-	namespace App\Orchid\Filters\ProductCode;
+	namespace App\Orchid\Filters\Product\ProductStock;
 
+    use App\Models\Product;
     use Illuminate\Database\Eloquent\Builder;
     use Orchid\Filters\Filter;
-    use Orchid\Screen\Fields\Switcher;
+    use Orchid\Screen\Fields\Input;
 
-    class ProductCompareFilter extends Filter
+    class ProductBarcodeFilter extends Filter
 	{
         /**
          * The displayable name of the filter.
@@ -15,7 +16,7 @@
          */
         public function name(): string
         {
-            return 'Не все коды сопоставлены';
+            return 'Артикул';
         }
 
         /**
@@ -25,7 +26,7 @@
          */
         public function parameters(): array
         {
-            return ['compare'];
+            return ['barcode'];
         }
 
         /**
@@ -37,12 +38,8 @@
          */
         public function run(Builder $builder): Builder
         {
-            return $builder->where('ozon_barcode', '=', null)
-                ->orWhere('ozon_sku', '=', null)
-                ->orWhere('wb_barcode', '=', null)
-                ->orWhere('wb_sku', '=', null)
-                ->orWhere('yandex_barcode', '=', null)
-                ->orWhere('yandex_sku', '=', null);
+            $product_id = Product::where('barcode', $this->request->get('barcode'))->first()?->id;
+            return $builder->where('product_id', $product_id);
         }
 
         /**
@@ -51,10 +48,9 @@
         public function display(): array
         {
             return [
-                Switcher::make('compare')
-                    ->value($this->request->get('compare'))
-                    ->title($this->name())
-                    ->sendTrueOrFalse(),
+                Input::make('barcode')
+                    ->value($this->request->get('barcode'))
+                    ->title($this->name()),
             ];
         }
 
@@ -63,7 +59,6 @@
          */
         public function value(): string
         {
-            $value = $this->request->get('compare') ? 'Да' : 'Нет';
-            return $this->name().': '.$value;
+            return $this->name().': '.$this->request->get('barcode');
         }
 	}

@@ -12,7 +12,6 @@ use App\Models\OrderSource;
 use App\Models\Product;
 use App\Models\ProductPrice;
 use App\Models\ProductStock;
-use App\Models\TechnodomOrder;
 use App\Orchid\Filters\Product\OzonBarcodeFilter;
 use App\Orchid\Filters\Product\OzonSkuFilter;
 use App\Orchid\Filters\Product\ProductBarcodeFilter;
@@ -30,7 +29,6 @@ use Orchid\Screen\Actions\DropDown;
 use Orchid\Screen\Actions\Link;
 use Orchid\Screen\Actions\ModalToggle;
 use Orchid\Screen\Components\Cells\Boolean;
-use Orchid\Screen\Components\Cells\Currency;
 use Orchid\Screen\Fields\Input;
 use Orchid\Screen\Fields\Switcher;
 use Orchid\Screen\Screen;
@@ -379,7 +377,7 @@ class ProductListScreen extends Screen
                     ->width(100),
                 TD::make('barcode', 'Артикул')
                     ->render(function ($product) {
-                        $product_codes = "<span class='mb-0 text-capitalize'>{$product->barcode}";
+                        $product_codes = "<span class='mb-0 text-capitalize fw-bold'>{$product->barcode}";
                         if ($product->sku) $product_codes .= "<span class='text-muted d-block'>{$product->sku}</span>";
                         $product_codes .= "</span>";
 
@@ -396,105 +394,32 @@ class ProductListScreen extends Screen
                 TD::make('gender', 'Пол')
                     ->width(150)
                     ->defaultHidden(),
-                TD::make('price', 'Цена [ozon, wb, yandex]')
+                TD::make('price', 'Цена')
                     ->sort()
-                    ->width(280)
-                    ->render(function ($product) {
-                        $mp_prices = $product->prices();
-                        $prices = null;
-                        if ($product->min_price || $mp_prices->wb_price || $mp_prices->ozon_price || $mp_prices->yandex_market_price) {
-                            $prices .= '<span class="text-muted d-block">';
-                            $prices .= $this->priceFormat((int)$product->price) ?? '0';
-                            $prices .= ' [';
-                            $prices .= $mp_prices?->wb_old_price ? $this->priceFormat($mp_prices->wb_old_price) : 0;
-                            $prices .= ', ';
-                            $prices .= $mp_prices?->ozon_old_price ? $this->priceFormat($mp_prices->ozon_old_price) : 0;
-                            $prices .= ', ';
-                            $prices .= $mp_prices?->ya_market_old_price ? $this->priceFormat($mp_prices->ya_market_old_price) : 0;
-                            $prices .= ']';
-                            $prices .= '</span>';
-                        }
-                        $prices .= '<span class="mb-0 text-capitalize">';
-                        $prices .= $this->priceFormat((int)$product->min_price);
-                        $prices .= ' [';
-                        $prices .= $mp_prices?->wb_price ? $this->priceFormat($mp_prices->wb_price) : 0;
-                        $prices .= ', ';
-                        $prices .= $mp_prices?->ozon_price ? $this->priceFormat($mp_prices->ozon_price) : 0;
-                        $prices .= ', ';
-                        $prices .= $mp_prices?->ya_market_price ? $this->priceFormat($mp_prices->ya_market_price) : 0;
-                        $prices .= ']';
-                        $prices .= '</span>';
-
-                        return $prices;
-                    })
-                    ->align(TD::ALIGN_RIGHT),
-                TD::make('stock', 'FBO [WB]')
                     ->width(150)
                     ->render(function ($product) {
-                        $stock = ProductStock::where('product_id', $product->id)->first();
-                        $product_stockes = 0;
-                        if ($stock && $stock->wb_fbo) {
-                            $product_stockes = "<span class='mb-0'><span title='Остаток на складе'>{$stock->wb_fbo['quantityFull']}</span></span>";
-                            if ($stock->wb_fbo['inWayToClient']) {
-                                $product_stockes .= "<span class='d-block text-muted'>";
-                                $product_stockes .= $stock->wb_fbo['warehouseName'];
-                                $product_stockes .= " <svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='currentColor' class='bi bi-arrow-left' viewBox='0 0 16 16'>
-                                                                <path fill-rule='evenodd' d='M1 8a.5.5 0 0 1 .5-.5h11.793l-3.147-3.146a.5.5 0 0 1 .708-.708l4 4a.5.5 0 0 1 0 .708l-4 4a.5.5 0 0 1-.708-.708L13.293 8.5H1.5A.5.5 0 0 1 1 8'/>
-                                                              </svg> ";
-                                $product_stockes .= "[{$stock->wb_fbo['inWayToClient']}]";
-                                $product_stockes .= "</span><span class='d-block text-muted'>";
-                                $product_stockes .= " <svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='currentColor' class='bi bi-arrow-left' viewBox='0 0 16 16'>
-                                                                <path fill-rule='evenodd' d='M1 8a.5.5 0 0 1 .5-.5h11.793l-3.147-3.146a.5.5 0 0 1 .708-.708l4 4a.5.5 0 0 1 0 .708l-4 4a.5.5 0 0 1-.708-.708L13.293 8.5H1.5A.5.5 0 0 1 1 8'/>
-                                                              </svg> ";
-                                $product_stockes .= " Клиент";
-                                $product_stockes .= "</span>";
-                            }
-                            if ($stock->wb_fbo['inWayFromClient']) {
-                                $product_stockes .= "<span class='d-block text-muted'>";
-                                $product_stockes .= " Клиент";
-                                $product_stockes .= " <svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='currentColor' class='bi bi-arrow-left' viewBox='0 0 16 16'>
-                                                                <path fill-rule='evenodd' d='M1 8a.5.5 0 0 1 .5-.5h11.793l-3.147-3.146a.5.5 0 0 1 .708-.708l4 4a.5.5 0 0 1 0 .708l-4 4a.5.5 0 0 1-.708-.708L13.293 8.5H1.5A.5.5 0 0 1 1 8'/>
-                                                              </svg> ";
-                                $product_stockes .= "[{$stock->wb_fbo['inWayFromClient']}]";
-                                $product_stockes .= "</span><span class='d-block text-muted'>";
-                                $product_stockes .= " <svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='currentColor' class='bi bi-arrow-left' viewBox='0 0 16 16'>
-                                                                <path fill-rule='evenodd' d='M1 8a.5.5 0 0 1 .5-.5h11.793l-3.147-3.146a.5.5 0 0 1 .708-.708l4 4a.5.5 0 0 1 0 .708l-4 4a.5.5 0 0 1-.708-.708L13.293 8.5H1.5A.5.5 0 0 1 1 8'/>
-                                                              </svg> ";
-                                $product_stockes .= $stock->wb_fbo['warehouseName'];
-                                $product_stockes .= "</span>";
-                            }
-                        }
-                        return $product_stockes;
-                    })
-                    ->align(TD::ALIGN_RIGHT),
-                TD::make('wb_fbs', 'FBS [WB]')
+                        $price = null;
+
+                        if ($product->discount && $product->price) $price = "<span class='d-block text-muted text-decoration-line-through'>{$this->priceFormat((int)$product->price)}</span>";
+                        $price .= "<span class='mb-0 text-capitalize'>" . ($this->priceFormat((int)$product->min_price) ?? "0");
+                        if ($product->discount && $product->price) $price .= " (-" . (int)$product->discount . "%)";
+                        $price .= "</span>";
+
+                        return $price;
+                    }),
+                TD::make('count', 'Кол-во')
+                    ->sort()
                     ->width(120)
                     ->render(function ($product) {
-                        return $product->stocks()->wb_fbs ?? 0;
-                    })
-                    ->align(TD::ALIGN_RIGHT),
-                TD::make('ozon_fbs', 'FBS [Ozon]')
-                    ->width(120)
-                    ->render(function ($product) {
-                        return $product->stocks()->ozon_fbs ?? 0;
-                    })
-                    ->align(TD::ALIGN_RIGHT),
-                TD::make('yandex_fbo', 'Резерв [ЯМ]')
-                    ->width(120)
-                    ->render(function ($product) {
-                        return $product->stocks()->yandex_market_fbo ?? 0;
-                    })
-                    ->align(TD::ALIGN_RIGHT),
-                TD::make('yandex_fbs', 'FBS [ЯМ]')
-                    ->width(120)
-                    ->render(function ($product) {
-                        return $product->stocks()->yandex_market_fbs ?? 0;
+                        return $product->count ?? 0;
                     })
                     ->align(TD::ALIGN_RIGHT),
                 TD::make('min_price', 'РРЦ')
                     ->sort()
                     ->width(120)
-                    ->usingComponent(Currency::class, decimals: 0, decimal_separator: ',', thousands_separator: ' ', after: '₽')
+                    ->render(function ($product) {
+                        return $this->priceFormat((int)$product->min_price) ?? "0";
+                    })
                     ->align(TD::ALIGN_RIGHT)
                     ->defaultHidden(),
                 TD::make('discount', 'Скидка')
@@ -511,12 +436,12 @@ class ProductListScreen extends Screen
                             ->icon('three-dots-vertical')
                             ->list([
                                 ModalToggle::make('Управление ценами')
-                                   ->icon('cash')
-                                   ->modal('PriceManageModal')
-                                   ->parameters([
-                                       'id' => $product->id
-                                   ])
-                                   ->method('managePrice'),
+                                    ->icon('cash')
+                                    ->modal('PriceManageModal')
+                                    ->parameters([
+                                        'id' => $product->id
+                                    ])
+                                    ->method('managePrice'),
                                 ModalToggle::make('Управление остатками')
                                     ->icon('file-earmark-binary')
                                     ->modal('StockManageModal')

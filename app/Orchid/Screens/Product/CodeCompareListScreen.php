@@ -4,14 +4,14 @@ namespace App\Orchid\Screens\Product;
 
 use App\Models\CodeCompare;
 use App\Orchid\Filters\Product\OzonBarcodeFilter;
+use App\Orchid\Filters\Product\OzonIdFilter;
 use App\Orchid\Filters\Product\OzonSkuFilter;
-use App\Orchid\Filters\Product\ProductBarcodeFilter;
-use App\Orchid\Filters\Product\ProductSkuFilter;
+use App\Orchid\Filters\Product\ProductCode\ProductBarcodeFilter;
+use App\Orchid\Filters\Product\ProductCode\ProductSkuFilter;
 use App\Orchid\Filters\Product\WbBarcodeFilter;
 use App\Orchid\Filters\Product\WbSkuFilter;
 use App\Orchid\Filters\Product\YandexBarcodeFilter;
 use App\Orchid\Filters\Product\YandexSkuFilter;
-use App\Orchid\Filters\ProductCode\ProductCompareFilter;
 use App\Orchid\Layouts\ProductCode\ProductCodeSelection;
 use Illuminate\Http\Request;
 use Orchid\Screen\Action;
@@ -36,13 +36,13 @@ class CodeCompareListScreen extends Screen
     {
         return [
             'codes' => CodeCompare::filters([
-                ProductCompareFilter::class,
                 ProductBarcodeFilter::class,
                 ProductSkuFilter::class,
+                OzonSkuFilter::class,
+                OzonBarcodeFilter::class,
+                OzonIdFilter::class,
                 WbBarcodeFilter::class,
                 WbSkuFilter::class,
-                OzonBarcodeFilter::class,
-                OzonSkuFilter::class,
                 YandexBarcodeFilter::class,
                 YandexSkuFilter::class
             ])

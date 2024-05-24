@@ -3,7 +3,8 @@
 namespace App\Orchid\Screens\Product;
 
 use App\Models\ProductStock;
-use App\Orchid\Filters\ProductStock\ProductBarcodeFilter;
+use App\Orchid\Filters\Product\ProductCode\ProductSkuFilter;
+use App\Orchid\Filters\Product\ProductStock\ProductBarcodeFilter;
 use App\Orchid\Layouts\ProductStock\ProductStockSelection;
 use Orchid\Screen\Action;
 use Orchid\Screen\Components\Cells\DateTimeSplit;
@@ -23,7 +24,8 @@ class StockCompareListScreen extends Screen
     {
         return [
             'stocks' => ProductStock::filters([
-                ProductBarcodeFilter::class
+                ProductBarcodeFilter::class,
+                ProductSkuFilter::class,
             ])->defaultSort('updated_at', 'DESC')->paginate()
         ];
     }
