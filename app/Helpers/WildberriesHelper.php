@@ -326,8 +326,6 @@
                                 if ($product) {
                                     $product_stocks = ProductStock::where('product_id', $product->id)->firstOrNew();
 
-                                    $product->fill(['stock' => $stock->amount])->save();
-
                                     if ($product_stocks->wb_fbs != $stock->amount) {
                                         $current_stock = $product_stocks->wb_fbs ?? 0;
 
@@ -340,6 +338,8 @@
                                             ]);
                                         }
                                     }
+
+                                    $product->fill(['count' => $stock->amount])->save();
 
                                     $product_stocks->fill([
                                         'wb_fbs' => $stock->amount,
