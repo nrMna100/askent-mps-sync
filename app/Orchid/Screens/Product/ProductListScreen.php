@@ -12,6 +12,7 @@ use App\Models\OrderSource;
 use App\Models\Product;
 use App\Models\ProductPrice;
 use App\Models\ProductStock;
+use App\Orchid\Fields\LinkWithHTML;
 use App\Orchid\Filters\Product\OzonBarcodeFilter;
 use App\Orchid\Filters\Product\OzonSkuFilter;
 use App\Orchid\Filters\Product\ProductBarcodeFilter;
@@ -375,14 +376,14 @@ class ProductListScreen extends Screen
                         return '<span style="color:'.$product->brand()?->color.'" class="fw-bold">'.$product->brand()?->name.'</span>';
                     })
                     ->width(100),
-                TD::make('barcode', 'Артикул')
-                    ->render(function ($product) {
-                        $product_codes = "<span class='mb-0 text-capitalize fw-bold'>{$product->barcode}";
-                        if ($product->sku) $product_codes .= "<span class='text-muted d-block'>{$product->sku}</span>";
-                        $product_codes .= "</span>";
+                TD::make('barcode', 'Артикул')->render(function ($product) {
+                    $product_codes = "<span class='mb-0 text-capitalize fw-bold'>{$product->barcode}";
+                    if ($product->sku) $product_codes .= "<span class='text-muted d-block'>{$product->sku}</span>";
+                    $product_codes .= "</span>";
 
-                        return $product_codes;
-                    }),
+                    return LinkWithHTML::make($product_codes)
+                        ->route('platform.products.info', ['product_id' => $product->id]);
+                }),
                 TD::make('category', 'Категория')
                     ->sort()
                     ->width(200)
@@ -400,8 +401,8 @@ class ProductListScreen extends Screen
                     ->render(function ($product) {
                         $price = null;
 
-                        if ($product->discount && $product->price) $price = "<span class='d-block text-muted text-decoration-line-through'>{$this->priceFormat((int)$product->price)}</span>";
-                        $price .= "<span class='mb-0 text-capitalize'>" . ($this->priceFormat((int)$product->min_price) ?? "0");
+                        if ($product->discount && $product->price) $price = "<span class='d-block text-muted text-decoration-line-through'>" . priceFormat((int)$product->price) . "</span>";
+                        $price .= "<span class='mb-0 text-capitalize'>" . (priceFormat((int)$product->min_price) ?? "0");
                         if ($product->discount && $product->price) $price .= " (-" . (int)$product->discount . "%)";
                         $price .= "</span>";
 
@@ -418,7 +419,7 @@ class ProductListScreen extends Screen
                     ->sort()
                     ->width(120)
                     ->render(function ($product) {
-                        return $this->priceFormat((int)$product->min_price) ?? "0";
+                        return priceFormat((int)$product->min_price) ?? "0";
                     })
                     ->align(TD::ALIGN_RIGHT)
                     ->defaultHidden(),
@@ -892,11 +893,6 @@ class ProductListScreen extends Screen
         }
     }
 
-    private function priceFormat(string|int|null $price):?string
-    {
-        if ($price) return number_format($price, 0, '', ' ') . ' ₽';
-        return null;
-    }
 
     /**
      * @param array $data

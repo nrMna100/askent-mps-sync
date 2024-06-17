@@ -8,6 +8,7 @@ declare(strict_types=1);
     use App\Orchid\Screens\Order\OrderSourcesListScreen;
     use App\Orchid\Screens\Product\CodeCompareListScreen;
     use App\Orchid\Screens\Product\PriceCompareListScreen;
+    use App\Orchid\Screens\Product\ProductInfoScreen;
     use App\Orchid\Screens\Product\ProductChangeListScreen;
     use App\Orchid\Screens\Product\ProductListScreen;
     use App\Orchid\Screens\Product\StockCompareListScreen;
@@ -82,6 +83,13 @@ Route::screen('/products', ProductListScreen::class)
     ->name('platform.products')
     ->breadcrumbs(fn (Trail $trail) => $trail
         ->push('Список товаров', route('platform.products')));
+
+// Platform -> Products -> Info
+Route::screen('/products/{product_id}', ProductInfoScreen::class)
+    ->name('platform.products.info')
+    ->breadcrumbs(fn (Trail $trail, $product_id) => $trail
+        ->parent('platform.products')
+        ->push('Товар ' . \App\Models\Product::find($product_id)->barcode));
 
 // Platform -> Brands
 Route::screen('/brands', BrandListScreen::class)

@@ -69,8 +69,8 @@ class PriceCompareListScreen extends Screen
                 TD::make('wb', 'WildBerries')
                     ->render(function ($price) {
                         $wb_price = '';
-                        if ($price->wb_old_price) $wb_price = "<span class='d-block text-muted text-decoration-line-through'>{$this->priceFormat($price->wb_old_price)} ₽</span>";
-                        $wb_price .= "<span class='mb-0 text-capitalize'>{$this->priceFormat($price->wb_price)} ₽";
+                        if ($price->wb_old_price) $wb_price = "<span class='d-block text-muted text-decoration-line-through'>" . priceFormat($price->wb_old_price) . "</span>";
+                        $wb_price .= "<span class='mb-0 text-capitalize'>" . priceFormat($price->wb_price);
                         if ($price->wb_discount) $wb_price .= " (-{$price->wb_discount}%)";
                         $wb_price .= "</span>";
 
@@ -79,8 +79,8 @@ class PriceCompareListScreen extends Screen
                 TD::make('ozon', 'Ozon')
                     ->render(function ($price) {
                         $ozon_price = '';
-                        if ($price->ozon_old_price) $ozon_price = "<span class='d-block text-muted text-decoration-line-through'>{$this->priceFormat($price->ozon_old_price)} ₽</span>";
-                        $ozon_price .= "<span class='mb-0 text-capitalize'>{$this->priceFormat($price->ozon_price)} ₽";
+                        if ($price->ozon_old_price) $ozon_price = "<span class='d-block text-muted text-decoration-line-through'>" . priceFormat($price->ozon_old_price) . "</span>";
+                        $ozon_price .= "<span class='mb-0 text-capitalize'>" . priceFormat($price->ozon_price);
                         if ($price->ozon_discount) $ozon_price .= " (-{$price->ozon_discount}%)";
                         $ozon_price .= "</span>";
 
@@ -89,8 +89,8 @@ class PriceCompareListScreen extends Screen
                 TD::make('ya_market', 'Yandex.Market')
                     ->render(function ($price) {
                         $ya_market_price = '';
-                        if ($price->ya_market_old_price) $ya_market_price = "<span class='d-block text-muted text-decoration-line-through'>{$this->priceFormat($price->ya_market_old_price)} ₽</span>";
-                        $ya_market_price .= "<span class='mb-0 text-capitalize'>{$this->priceFormat($price->ya_market_price)} ₽";
+                        if ($price->ya_market_old_price) $ya_market_price = "<span class='d-block text-muted text-decoration-line-through'>" . priceFormat($price->ya_market_old_price) . "</span>";
+                        $ya_market_price .= "<span class='mb-0 text-capitalize'>" . priceFormat($price->ya_market_price);
                         if ($price->ya_market_discount) $ya_market_price .= " (-{$price->ya_market_discount}%)";
                         $ya_market_price .= "</span>";
 
@@ -98,11 +98,5 @@ class PriceCompareListScreen extends Screen
                     })
             ])
         ];
-    }
-
-    private function priceFormat(string|int|null $price):?string
-    {
-        if ($price) return number_format($price, 0, '', ' ');
-        return null;
     }
 }
