@@ -2,10 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Helpers\OzonHelper;
-use App\Helpers\WildberriesHelper;
 use App\Helpers\YandexMarketHelper;
-use App\Models\CodeCompare;
 use App\Models\OrderSource;
 use App\Models\Product;
 use App\Models\ProductChange;
@@ -14,14 +11,14 @@ use App\Models\ProductStock;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
-class UpdateProductsFromMarketplace extends Command
+class UpdateProductsFromYandexMarket extends Command
 {
     /**
      * The name and signature of the console command.
      *
      * @var string
      */
-    protected $signature = 'app:update-products-from-marketplace';
+    protected $signature = 'app:update-products-from-yandex-market';
 
     /**
      * The console command description.
@@ -36,72 +33,6 @@ class UpdateProductsFromMarketplace extends Command
     public function handle()
     {
         foreach (OrderSource::all() as $source) {
-            if ($source->name === 'WildBerries') {
-                $helper = new WildberriesHelper($source->token);
-                $products = $helper->getProducts();
-                foreach ($products as $product) {
-                    $old_price  = $product->sizes[0]->price;
-                    $price      = $product->sizes[0]->discountedPrice;
-
-                    $product_id = CodeCompare::where('wb_sku', $product->nmID)->first()?->product_id;
-                    if ($product_id) {
-                        $prices = ProductPrice::where('product_id', $product_id)->firstOrNew();
-                        $prices
-                            ->fill([
-                                'product_id' => $product_id,
-                                'wb_price' => $price,
-                                'wb_discount' => round(($old_price - $price) * 100 / $old_price),
-                                'wb_old_price' => $old_price
-                            ])
-                            ->save();
-                    }
-                }
-
-                // Обновление FBO остатков
-                $helper->syncFboStocks();
-                // Обновление FBS остатков
-                $helper->syncFbsStocks();
-            }
-            if ($source->name === 'Ozon') {
-                $helper = new OzonHelper($source->token, $source->login);
-                $products = $helper->getProducts();
-                foreach ($products as $product) {
-                    $old_price = $product->price;
-                    $price = strlen($product->marketing_price) ? $product->marketing_price : $product->old_price;
-
-                    $code = CodeCompare::where('ozon_barcode', $product->offer_id)->first();
-                    if ($code?->product_id) {
-                        $code->fill([
-                            'ozon_sku' => $product->sku,
-                            'ozon_id' => $product->id
-                        ])->save();
-                        $prices = ProductPrice::where('product_id', $code->product_id)->firstOrNew();
-                        $prices
-                            ->fill([
-                                'product_id'        => $code->product_id,
-                                'ozon_price'        => $price,
-                                'ozon_discount'     => round(($old_price - $price) * 100 / $old_price),
-                                'ozon_old_price'    => $old_price
-                            ])
-                            ->save();
-                        $stocks = ProductStock::where('product_id', $code->product_id)->first();
-                        if ($stocks) {
-                            $current_stock = $stocks->ozon_fbs ?? 0;
-                            if ($current_stock != $product->stocks->present) {
-                                ProductChange::create([
-                                    'source' => 'Ozon',
-                                    'product_id' => $code->product_id,
-                                    'description' => 'FBS склад',
-                                    'context' => "{$current_stock} ➞ {$product->stocks->present}",
-                                ]);
-                            }
-
-                            $stocks->ozon_fbs = $product->stocks->present;
-                            $stocks->save();
-                        }
-                    }
-                }
-            }
             if ($source->name === 'Яндекс.Маркет') {
                 $helper = new YandexMarketHelper($source->token, $source->login);
 

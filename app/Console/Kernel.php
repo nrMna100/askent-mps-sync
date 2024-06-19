@@ -13,7 +13,9 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule): void
     {
         $schedule->command('app:get-orders')->everyFiveMinutes();
-        $schedule->command('app:update-products-from-marketplace')->hourly();
+        $schedule->command('app:update-products-from-ozon')->hourly();
+        $schedule->command('app:update-products-from-yandex-market')->hourly();
+        $schedule->command('app:update-products-from-wb')->everyTwoHours();
     }
 
     /**
