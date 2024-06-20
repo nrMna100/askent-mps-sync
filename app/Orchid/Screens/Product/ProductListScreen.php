@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Orchid\Screens\Product;
 
+use App\Helpers\CommonHelper;
 use App\Helpers\OzonHelper;
 use App\Helpers\WildberriesHelper;
 use App\Helpers\YandexMarketHelper;
@@ -44,6 +45,8 @@ use ReflectionException;
 
 class ProductListScreen extends Screen
 {
+    public $common_helper;
+
     /**
      * Fetch data to be displayed on the screen.
      *
@@ -63,7 +66,8 @@ class ProductListScreen extends Screen
                 YandexSkuFilter::class
             ])
                 ->defaultSort('barcode')
-                ->paginate(20)
+                ->paginate(20),
+            'common_helper' => new CommonHelper()
         ];
     }
 
@@ -399,14 +403,7 @@ class ProductListScreen extends Screen
                     ->sort()
                     ->width(150)
                     ->render(function ($product) {
-                        $price = null;
-
-                        if ($product->discount && $product->price) $price = "<span class='d-block text-muted text-decoration-line-through'>" . priceFormat((int)$product->price) . "</span>";
-                        $price .= "<span class='mb-0 text-capitalize'>" . (priceFormat((int)$product->min_price) ?? "0");
-                        if ($product->discount && $product->price) $price .= " (-" . (int)$product->discount . "%)";
-                        $price .= "</span>";
-
-                        return $price;
+                        return $this->common_helper->formatPrice($product);
                     }),
                 TD::make('count', 'Кол-во')
                     ->sort()
@@ -419,7 +416,7 @@ class ProductListScreen extends Screen
                     ->sort()
                     ->width(120)
                     ->render(function ($product) {
-                        return priceFormat((int)$product->min_price) ?? "0";
+                        return number_format((int)$product->min_price, 0, ' ', ' ') . '₽' ?? "0";
                     })
                     ->align(TD::ALIGN_RIGHT)
                     ->defaultHidden(),

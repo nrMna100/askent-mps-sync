@@ -75,9 +75,9 @@ class Product extends Model
     /**
      * Return linked code compares
      *
-     * @return HasOne
+     * @return Model
      */
-    public function code()
+    public function code(): Model
     {
         return $this->hasOne(CodeCompare::class, 'product_id', 'id')->first();
     }
@@ -95,9 +95,9 @@ class Product extends Model
     /**
      * Return linked stocks
      *
-     * @return Model|HasOne|object|null
+     * @return Model
      */
-    public function stocks()
+    public function stocks(): Model
     {
         return $this->hasOne(ProductStock::class, 'product_id', 'id')->first();
     }

@@ -2,12 +2,21 @@
 
 namespace App\Orchid\Screens\Product;
 
+use App\Helpers\CommonHelper;
+use App\Helpers\YandexMarketHelper;
 use App\Models\CodeCompare;
 use App\Models\Order;
+use App\Models\OrderSource;
 use App\Models\Product;
 use App\Models\ProductChange;
+use App\Models\ProductPrice;
+use App\Models\ProductStock;
 use App\Orchid\Layouts\Product\ProductChangeListLayout;
+use App\Orchid\Layouts\Product\ProductStockLayout;
 use Illuminate\Support\Carbon;
+use Orchid\Screen\Action;
+use Orchid\Screen\Actions\Button;
+use Orchid\Screen\Actions\DropDown;
 use Orchid\Screen\Actions\Link;
 use Orchid\Screen\Actions\ModalToggle;
 use Orchid\Screen\Components\Cells\Boolean;
@@ -21,6 +30,7 @@ use Orchid\Support\Facades\Layout;
 
 class ProductInfoScreen extends Screen
 {
+    public $common_helper;
     public $product;
 
     /**
@@ -30,8 +40,7 @@ class ProductInfoScreen extends Screen
      */
     public function query($product_id): iterable
     {
-        $this->product = Product::find($product_id);
-
+        $product = Product::find($product_id);
         $orderBarcode = Order::all()->first(function (Order $order) {
             $codes = null;
 
@@ -54,9 +63,11 @@ class ProductInfoScreen extends Screen
         })?->product_barcode;
 
         return [
-            'product' => $this->product,
-            'updates' => ProductChange::where('product_id', $product_id)->defaultSort('created_at', 'DESC')->paginate(20),
-            'orders'  => Order::where('product_barcode', $orderBarcode)->defaultSort('external_created_at', 'DESC')->paginate(20)
+            'product'       => $product,
+            'updates'       => ProductChange::where('product_id', $product_id)->defaultSort('created_at', 'DESC')->paginate(20),
+            'orders'        => Order::where('product_barcode', $orderBarcode)->defaultSort('external_created_at', 'DESC')->paginate(20),
+            'stock'         => [$product->stocks()],
+            'common_helper' => new CommonHelper()
         ];
     }
 
@@ -73,11 +84,31 @@ class ProductInfoScreen extends Screen
     /**
      * The screen's action buttons.
      *
-     * @return \Orchid\Screen\Action[]
+     * @return Action[]
      */
     public function commandBar(): iterable
     {
-        return [];
+        return [
+            DropDown::make('Получить остатки')
+                ->icon('arrow-left-right')
+                ->list([
+                    Button::make('Яндекс.Маркет')
+                        ->method('syncStock')
+                        ->parameters([
+                            'id' => $this->product->id
+                        ]),
+                    Button::make('WildBerries')
+                        ->method('syncStock')
+                        ->parameters([
+                            'id' => $this->product->id
+                        ]),
+                    Button::make('Ozon')
+                        ->method('syncStock')
+                        ->parameters([
+                            'id' => $this->product->id
+                        ])
+                ]),
+        ];
     }
 
     /**
@@ -101,12 +132,13 @@ class ProductInfoScreen extends Screen
             Layout::split([
                 Layout::legend('product', [
                     Sight::make('image', 'Изображение')->render(function ($product) {
-                        if ($product->image && $product->image !== 'NULL') {
-                            return "<a href='{$product->image}' target='_blank'>
-                                      <img src='{$product->image}' height='100' alt='{$product->barcode}'>
-                                    </a>";
-                        }
-                    }),
+                            if ($product->image && $product->image !== 'NULL') {
+                                return "<a href='{$product->image}' target='_blank'>
+                                          <img src='{$product->image}' height='100' alt='{$product->barcode}'>
+                                        </a>";
+                            }
+                            return null;
+                        }),
                     Sight::make('barcode', 'Артикул')->render(function ($product) {
                         $product_codes = $product->barcode;
                         if ($product->sku) $product_codes .= "<br>" . $product->sku;
@@ -117,16 +149,9 @@ class ProductInfoScreen extends Screen
                     Sight::make('type', 'Тип'),
                     Sight::make('brand', 'Бренд')->render(fn ($product) => $product->brand()?->name),
                     Sight::make('price', 'Цена')->render(function ($product) {
-                        $price = null;
-
-                        if ($product->discount && $product->price) $price = "<span class='d-block text-muted text-decoration-line-through'>" . priceFormat((int)$product->price) . "</span>";
-                        $price .= "<span class='mb-0 text-capitalize'>" . (priceFormat((int)$product->min_price) ?? "0");
-                        if ($product->discount && $product->price) $price .= " (-" . (int)$product->discount . "%)";
-                        $price .= "</span>";
-
-                        return $price;
+                        return $this->common_helper->formatPrice($product);
                     }),
-                    Sight::make('min_price', 'РРЦ')->render(fn ($product) => priceFormat((int)$product->min_price) ?? "0"),
+                    Sight::make('min_price', 'РРЦ')->render(fn ($product) => number_format((int)$product->min_price, 0, ' ', ' ') . '₽' ?? '0'),
                     Sight::make('discount', 'Скидка')->render(fn ($product) => (int)$product->discount . '%'),
                     Sight::make('count', 'Кол-во'),
                     Sight::make('created_at', 'Дата создания')->render(function ($product) {
@@ -150,6 +175,7 @@ class ProductInfoScreen extends Screen
                 ]),
                 Layout::accordion([
                     'История изменений' => ProductChangeListLayout::class,
+                    'Остатки' => ProductStockLayout::class,
                     'Список заказов' => [
                         Layout::table('orders', [
                             TD::make('product', 'Товар')
@@ -209,5 +235,66 @@ class ProductInfoScreen extends Screen
             'payload' => json_encode(json_decode($payload), JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT),
             'product' => $product
         ];
+    }
+
+    public function syncStock($id):void
+    {
+        $product = Product::find($id);
+        $source = OrderSource::where('name', 'Яндекс.Маркет')->first();
+        if ($source) {
+            $yandex_helper = new YandexMarketHelper($source->token, $source->login);
+            if ($product->code()?->yandex_sku) {
+                $ya_products = $yandex_helper->getProducts([$product->code()?->yandex_sku]);
+
+                if ($ya_products) {
+                    foreach ($ya_products as $ya_product) {
+                        if (isset($ya_product->shopSku)) {
+                            $ya_fbo_stock = 0;
+                            $ya_fbs_stock = 0;
+                            $stocks = $product->stocks();
+
+                            $current_fbs_stock = $stocks->yandex_market_fbs ?? 0;
+                            $current_fbo_stock = $stocks->yandex_market_fbo ?? 0;
+
+                            if (isset($ya_product->warehouses) && is_array($ya_product->warehouses)) {
+                                foreach ($ya_product->warehouses as $warehouse) {
+                                    if (isset($warehouse->stocks) && is_array($warehouse->stocks)) {
+                                        foreach ($warehouse->stocks as $stock) {
+                                            if ($stock->type === 'AVAILABLE') {
+                                                $ya_fbs_stock = $stock->count ?? 0;
+                                            }
+                                            if ($stock->type === 'FREEZE') {
+                                                $ya_fbo_stock = $stock->count ?? 0;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            $stocks->yandex_market_fbs = $ya_fbs_stock;
+                            $stocks->yandex_market_fbo = $ya_fbo_stock;
+                            $stocks->save();
+
+                            if ($current_fbs_stock != $ya_fbs_stock) {
+                                ProductChange::create([
+                                    'source'        => 'Yandex.Market',
+                                    'product_id'    => $product->id,
+                                    'description'   => 'FBS склад',
+                                    'context'       => "{$current_fbs_stock} ➞ {$ya_fbs_stock}",
+                                ]);
+                            }
+                            if ($current_fbo_stock != $ya_fbo_stock) {
+                                ProductChange::create([
+                                    'source'        => 'Yandex.Market',
+                                    'product_id'    => $product->id,
+                                    'description'   => 'FBO склад',
+                                    'context'       => "{$current_fbo_stock} ➞ {$ya_fbo_stock}",
+                                ]);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
     }
 }
