@@ -1,24 +1,17 @@
 <?php
-
 	namespace App\Helpers;
-
-	use App\Models\Product;
 
     class CommonHelper
 	{
-        public function __construct()
+        public static function formatPrice ($price, $discount, $old_price):string
         {
-        }
+            $result_price = null;
 
-        public function formatPrice(Product $product):string
-        {
-            $price = null;
+            if ($discount && $old_price) $result_price = "<span class='d-block text-muted text-decoration-line-through'>" . number_format((int)$old_price, 0, ' ', ' ') . ' ₽' . "</span>";
+            $result_price .= "<span class='mb-0 text-capitalize'>" . (number_format((int)$price, 0, ' ', ' ') . ' ₽' ?? '0');
+            if ($discount && $old_price) $result_price .= ' (-' . (int)$discount . '%)';
+            $result_price .= "</span>";
 
-            if ($product->discount && $product->price) $price = "<span class='d-block text-muted text-decoration-line-through'>" . number_format((int)$product->price, 0, ' ', ' ') . '₽' . "</span>";
-            $price .= "<span class='mb-0 text-capitalize'>" . (number_format((int)$product->min_price, 0, ' ', ' ') . '₽' ?? '0');
-            if ($product->discount && $product->price) $price .= ' (-' . (int)$product->discount . '%)';
-            $price .= "</span>";
-
-            return $price;
+            return $result_price;
         }
     }

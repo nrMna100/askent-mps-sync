@@ -2,6 +2,7 @@
 
 namespace App\Orchid\Screens\Product;
 
+use App\Helpers\CommonHelper;
 use App\Models\ProductPrice;
 use App\Orchid\Filters\Product\ProductCode\ProductSkuFilter;
 use App\Orchid\Filters\Product\ProductPrice\ProductBarcodeFilter;
@@ -13,6 +14,7 @@ use Orchid\Support\Facades\Layout;
 
 class PriceCompareListScreen extends Screen
 {
+
     /**
      * Fetch data to be displayed on the screen.
      *
@@ -24,7 +26,7 @@ class PriceCompareListScreen extends Screen
             'prices' => ProductPrice::filters([
                 ProductBarcodeFilter::class,
                 ProductSkuFilter::class,
-            ])->paginate()
+            ])->paginate(),
         ];
     }
 
@@ -67,35 +69,11 @@ class PriceCompareListScreen extends Screen
                         return $product;
                     }),
                 TD::make('wb', 'WildBerries')
-                    ->render(function ($price) {
-                        $wb_price = '';
-                        if ($price->wb_old_price) $wb_price = "<span class='d-block text-muted text-decoration-line-through'>" . priceFormat($price->wb_old_price) . "</span>";
-                        $wb_price .= "<span class='mb-0 text-capitalize'>" . priceFormat($price->wb_price);
-                        if ($price->wb_discount) $wb_price .= " (-{$price->wb_discount}%)";
-                        $wb_price .= "</span>";
-
-                        return $wb_price;
-                    }),
+                    ->render(fn ($price) => CommonHelper::formatPrice($price->wb_price, $price->wb_discount, $price->wb_old_price)),
                 TD::make('ozon', 'Ozon')
-                    ->render(function ($price) {
-                        $ozon_price = '';
-                        if ($price->ozon_old_price) $ozon_price = "<span class='d-block text-muted text-decoration-line-through'>" . priceFormat($price->ozon_old_price) . "</span>";
-                        $ozon_price .= "<span class='mb-0 text-capitalize'>" . priceFormat($price->ozon_price);
-                        if ($price->ozon_discount) $ozon_price .= " (-{$price->ozon_discount}%)";
-                        $ozon_price .= "</span>";
-
-                        return $ozon_price;
-                    }),
+                    ->render(fn ($price) => CommonHelper::formatPrice($price->ozon_price, $price->ozon_discount, $price->ozon_old_price)),
                 TD::make('ya_market', 'Yandex.Market')
-                    ->render(function ($price) {
-                        $ya_market_price = '';
-                        if ($price->ya_market_old_price) $ya_market_price = "<span class='d-block text-muted text-decoration-line-through'>" . priceFormat($price->ya_market_old_price) . "</span>";
-                        $ya_market_price .= "<span class='mb-0 text-capitalize'>" . priceFormat($price->ya_market_price);
-                        if ($price->ya_market_discount) $ya_market_price .= " (-{$price->ya_market_discount}%)";
-                        $ya_market_price .= "</span>";
-
-                        return $ya_market_price;
-                    })
+                    ->render(fn ($price) => CommonHelper::formatPrice($price->ya_market_price, $price->ya_market_discount, $price->ya_market_old_price))
             ])
         ];
     }

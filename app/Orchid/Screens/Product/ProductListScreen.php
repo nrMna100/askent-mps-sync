@@ -45,7 +45,6 @@ use ReflectionException;
 
 class ProductListScreen extends Screen
 {
-    public $common_helper;
 
     /**
      * Fetch data to be displayed on the screen.
@@ -66,8 +65,7 @@ class ProductListScreen extends Screen
                 YandexSkuFilter::class
             ])
                 ->defaultSort('barcode')
-                ->paginate(20),
-            'common_helper' => new CommonHelper()
+                ->paginate(20)
         ];
     }
 
@@ -402,9 +400,7 @@ class ProductListScreen extends Screen
                 TD::make('price', 'Цена')
                     ->sort()
                     ->width(150)
-                    ->render(function ($product) {
-                        return $this->common_helper->formatPrice($product);
-                    }),
+                    ->render(fn ($product) => CommonHelper::formatPrice($product->price, $product->discount, $product->min_price)),
                 TD::make('count', 'Кол-во')
                     ->sort()
                     ->width(120)
@@ -416,7 +412,7 @@ class ProductListScreen extends Screen
                     ->sort()
                     ->width(120)
                     ->render(function ($product) {
-                        return number_format((int)$product->min_price, 0, ' ', ' ') . '₽' ?? "0";
+                        return number_format((int)$product->min_price, 0, ' ', ' ') . ' ₽' ?? "0";
                     })
                     ->align(TD::ALIGN_RIGHT)
                     ->defaultHidden(),
