@@ -3,8 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Helpers\YandexMarketHelper;
+use App\Models\CodeCompare;
 use App\Models\OrderSource;
-use App\Models\Product;
 use App\Models\ProductChange;
 use App\Models\ProductPrice;
 use App\Models\ProductStock;
@@ -32,38 +32,43 @@ class UpdateProductsFromYandexMarket extends Command
      */
     public function handle()
     {
-        foreach (OrderSource::all() as $source) {
-            if ($source->name === 'Яндекс.Маркет') {
-                $helper = new YandexMarketHelper($source->token, $source->login);
+        $source = OrderSource::where('name', 'Яндекс.Маркет')->first();
+        if ($source) {
+            $helper = new YandexMarketHelper($source->token, $source->login);
 
-                DB::table('products')->orderBy('id')
-                    ->chunk(500, function ($products) use ($helper) {
-                    $skus = $products
-                        ->where('sku', '!=', '0')
-                        ->where('sku', '!=', null)
-                        ->pluck('sku')
+            DB::table('code_compares')->orderBy('id')
+                ->chunk(500, function ($ya_products) use ($helper) {
+                    $skus = $ya_products
+                        ->where('yandex_sku', '!=', '0')
+                        ->where('yandex_sku', '!=', null)
+                        ->pluck('yandex_sku')
                         ->toArray();
                     $ya_products = $helper->getProducts($skus);
+
                     if ($ya_products) {
-                        foreach ($ya_products as $product) {
-                            if (isset($product->shopSku)) {
-                                $p = Product::where('sku', $product->shopSku)->first();
-                                if ($p) {
-                                    $prices = ProductPrice::where('product_id', $p->id)->first();
-                                    if ($prices && isset($product->price)) {
-                                        $prices->ya_market_price = $product->price;
+                        foreach ($ya_products as $ya_product) {
+
+                            if (isset($ya_product->shopSku)) {
+                                $product = CodeCompare::where('yandex_sku', $ya_product->shopSku)->first()?->product;
+
+                                if ($product) {
+                                    $prices = ProductPrice::where('product_id', $product->id)->first();
+                                    if ($prices && isset($ya_product->price)) {
+                                        $prices->ya_market_price = $ya_product->price;
                                         $prices->save();
                                     }
-                                    $stocks = ProductStock::where('product_id', $p->id)->first();
+
+                                    $stocks = ProductStock::where('product_id', $product->id)->first();
                                     if ($stocks) {
                                         $ya_fbo_stock = 0;
                                         $ya_fbs_stock = 0;
+                                        $stocks = $product->stocks();
 
                                         $current_fbs_stock = $stocks->yandex_market_fbs ?? 0;
                                         $current_fbo_stock = $stocks->yandex_market_fbo ?? 0;
 
-                                        if (isset($product->warehouses) && is_array($product->warehouses)) {
-                                            foreach ($product->warehouses as $warehouse) {
+                                        if (isset($ya_product->warehouses) && is_array($ya_product->warehouses)) {
+                                            foreach ($ya_product->warehouses as $warehouse) {
                                                 if (isset($warehouse->stocks) && is_array($warehouse->stocks)) {
                                                     foreach ($warehouse->stocks as $stock) {
                                                         if ($stock->type === 'AVAILABLE') {
@@ -76,24 +81,25 @@ class UpdateProductsFromYandexMarket extends Command
                                                 }
                                             }
                                         }
+
                                         $stocks->yandex_market_fbs = $ya_fbs_stock;
                                         $stocks->yandex_market_fbo = $ya_fbo_stock;
                                         $stocks->save();
 
                                         if ($current_fbs_stock != $ya_fbs_stock) {
                                             ProductChange::create([
-                                                'source'        => 'Yandex.Market',
-                                                'product_id'    => $p->id,
-                                                'description'   => 'FBS склад',
-                                                'context'       => "{$current_fbs_stock} ➞ {$ya_fbs_stock}",
+                                                'source'      => 'Yandex.Market',
+                                                'product_id'  => $product->id,
+                                                'description' => 'FBS склад',
+                                                'context'     => "{$current_fbs_stock} ➞ {$ya_fbs_stock}",
                                             ]);
                                         }
                                         if ($current_fbo_stock != $ya_fbo_stock) {
                                             ProductChange::create([
-                                                'source'        => 'Yandex.Market',
-                                                'product_id'    => $p->id,
-                                                'description'   => 'FBO склад',
-                                                'context'       => "{$current_fbo_stock} ➞ {$ya_fbo_stock}",
+                                                'source'      => 'Yandex.Market',
+                                                'product_id'  => $product->id,
+                                                'description' => 'FBO склад',
+                                                'context'     => "{$current_fbo_stock} ➞ {$ya_fbo_stock}",
                                             ]);
                                         }
                                     }
@@ -102,7 +108,6 @@ class UpdateProductsFromYandexMarket extends Command
                         }
                     }
                 });
-            }
         }
     }
 }
