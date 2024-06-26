@@ -384,7 +384,7 @@ class ProductListScreen extends Screen
                     $product_codes .= "</span>";
 
                     return LinkWithHTML::make($product_codes)
-                        ->route('platform.products.info', ['product_id' => $product->id]);
+                        ->route('platform.products.info', ['product_id' => $product->id])->style("user-select: auto");
                 }),
                 TD::make('category', 'Категория')
                     ->sort()
