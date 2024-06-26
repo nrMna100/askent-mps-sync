@@ -58,7 +58,6 @@ class ProductInfoScreen extends Screen
             'product'       => $product,
             'updates'       => ProductChange::where('product_id', $product_id)->defaultSort('created_at', 'DESC')->paginate(20),
             'orders'        => Order::where('product_barcode', $orderBarcode)->defaultSort('external_created_at', 'DESC')->paginate(20),
-            'stock'         => [$product->stocks()],
         ];
     }
 
