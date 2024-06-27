@@ -893,9 +893,9 @@ class ProductListScreen extends Screen
      * @param int $type 0 = string, 1 = int, 2 = float, 3 = alphanumeric
      * @return string|int|float|null
      */
-    private function processCellValue(array $data, int $index = null, int $type = 0):string|int|float|null
+    private function processCellValue(array $data, int|bool $index = null, int $type = 0):string|int|float|null
     {
-        if (($index === 0 || $index) && isset($data[$index]) && $data[$index]) {
+        if ( ($index === 0 || $index) && is_int($index) && isset($data[$index]) && $data[$index]) {
             if ($type === 1) {
                 return (int)preg_replace("/[^0-9]/", '', $data[$index]);
             } elseif ($type === 2) {
