@@ -627,7 +627,7 @@ class ProductListScreen extends Screen
                         $wb_barcode     = $this->processCellValue($row, $wb_barcode_index);
                         $wb_sku         = $this->processCellValue($row, $wb_sku_index, 1);
                         $yandex_barcode = $this->processCellValue($row, $yandex_barcode_index);
-                        $yandex_sku     = $this->processCellValue($row, $yandex_sku_index, 1);
+                        $yandex_sku     = $this->processCellValue($row, $yandex_sku_index);
 
                         $product = Product::where('barcode', $barcode)->firstOrNew();
                         $product->fill([
