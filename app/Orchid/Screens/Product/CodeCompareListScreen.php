@@ -95,7 +95,7 @@ class CodeCompareListScreen extends Screen
                     Input::make('code.yandex_barcode')
                         ->title('Yandex.market (артикул)'),
                     Input::make('code.yandex_sku')
-                        ->title('Yandex.market (код)'),
+                        ->title('Yandex.market (sku)'),
                 ])
             ])
                 ->title('Добавление бренда')

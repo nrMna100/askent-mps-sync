@@ -627,7 +627,7 @@ class ProductListScreen extends Screen
                         $wb_barcode     = $this->processCellValue($row, $wb_barcode_index);
                         $wb_sku         = $this->processCellValue($row, $wb_sku_index, 1);
                         $yandex_barcode = $this->processCellValue($row, $yandex_barcode_index);
-                        $yandex_sku     = $this->processCellValue($row, $yandex_sku_index);
+                        $yandex_sku     = $this->processCellValue($row, $yandex_sku_index, 4);
 
                         $product = Product::where('barcode', $barcode)->firstOrNew();
                         $product->fill([
@@ -890,7 +890,7 @@ class ProductListScreen extends Screen
     /**
      * @param array $data
      * @param int|null $index
-     * @param int $type 0 = string, 1 = int, 2 = float, 3 = alphanumeric
+     * @param int $type 0 = string, 1 = int, 2 = float, 3 = alphanumeric, 4 = sku/barcode and int
      * @return string|int|float|null
      */
     private function processCellValue(array $data, int|bool $index = null, int $type = 0):string|int|float|null
@@ -899,9 +899,11 @@ class ProductListScreen extends Screen
             if ($type === 1) {
                 return (int)preg_replace("/[^0-9]/", '', $data[$index]);
             } elseif ($type === 2) {
-                return (float)preg_replace("/[^0-9\.]/", '', $data[$index]);
+                return (float)preg_replace("/[^0-9.]/", '', $data[$index]);
             } elseif ($type === 3) {
                 return preg_replace("/[^A-Za-z0-9]/", '', $data[$index]);
+            } elseif ($type === 4) {
+                return preg_replace("/[^a-zа-яё\d.\/\-]/iu", '', $data[$index]);
             } else {
                 return preg_replace("/^[a-zа-яё\d]{1}[a-zа-яё\d\s]*[a-zа-яё\d]{1}$/i", '', $data[$index]);
             }
