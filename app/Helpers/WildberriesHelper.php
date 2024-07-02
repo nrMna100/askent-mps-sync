@@ -309,6 +309,8 @@
                         ->pluck('sku')
                         ->toArray();
 
+                    if (empty($skus)) return;
+
                     $client = new Client();
                     $headers = [
                         'Authorization' => $this->token,

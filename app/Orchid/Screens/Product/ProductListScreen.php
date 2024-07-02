@@ -400,7 +400,7 @@ class ProductListScreen extends Screen
                 TD::make('price', 'Цена')
                     ->sort()
                     ->width(150)
-                    ->render(fn ($product) => CommonHelper::formatPrice($product->price, $product->discount, $product->min_price)),
+                    ->render(fn ($product) => CommonHelper::formatPrice($product->min_price, $product->discount, $product->price)),
                 TD::make('count', 'Кол-во')
                     ->sort()
                     ->width(120)
@@ -621,7 +621,6 @@ class ProductListScreen extends Screen
                         $discount       = $this->processCellValue($row, $discount_index, 2);
                         $mp_available   = (boolean)$this->processCellValue($row, $mp_available_index, 1);
                         $image          = $row[$image_index] ?? null;
-
                         $ozon_barcode   = $this->processCellValue($row, $ozon_barcode_index);
                         $ozon_sku       = $this->processCellValue($row, $ozon_sku_index, 1);
                         $wb_barcode     = $this->processCellValue($row, $wb_barcode_index);
@@ -630,20 +629,19 @@ class ProductListScreen extends Screen
                         $yandex_sku     = $this->processCellValue($row, $yandex_sku_index, 4);
 
                         $product = Product::where('barcode', $barcode)->firstOrNew();
-                        $product->fill([
-                            'brand_id'      => $brand_id,
-                            'barcode'       => $barcode,
-                            'sku'           => $sku,
-                            'category'      => $category,
-                            'type'          => $type,
-                            'gender'        => $gender,
-                            'count'         => $count,
-                            'price'         => $price,
-                            'min_price'     => $min_price,
-                            'discount'      => $discount,
-                            'mp_available'  => $mp_available,
-                            'image'         => $image,
-                        ])->save();
+                        if ($brand_id)     $product->brand_id = $brand_id;
+                        if ($barcode)      $product->barcode = $barcode;
+                        if ($sku)          $product->sku = $sku;
+                        if ($category)     $product->category = $category;
+                        if ($type)         $product->type = $type;
+                        if ($gender)       $product->gender = $gender;
+                        if ($count)        $product->count = $count;
+                        if ($price)        $product->price = $price;
+                        if ($min_price)    $product->min_price = $min_price;
+                        if ($discount)     $product->discount = $discount;
+                        if ($mp_available) $product->mp_available = $mp_available;
+                        if ($image)        $product->image = $image;
+                        $product->save();
 
                         $code_compare = CodeCompare::where('product_id', $product->id)->firstOrNew();
                         $code_compare->product_id = $product->id;

@@ -118,7 +118,7 @@ class ProductInfoScreen extends Screen
                     Sight::make('category', 'Категория'),
                     Sight::make('type', 'Тип'),
                     Sight::make('brand', 'Бренд')->render(fn ($product) => $product->brand()?->name),
-                    Sight::make('price', 'Цена')->render(fn ($product) => CommonHelper::formatPrice($product->price, $product->discount, $product->min_price)),
+                    Sight::make('price', 'Цена')->render(fn ($product) => CommonHelper::formatPrice($product->min_price, $product->discount, $product->price)),
                     Sight::make('min_price', 'РРЦ')->render(fn ($product) => number_format((int)$product->min_price, 0, ' ', ' ') . ' ₽' ?? '0'),
                     Sight::make('discount', 'Скидка')->render(fn ($product) => (int)$product->discount . '%'),
                     Sight::make('count', 'Кол-во'),
