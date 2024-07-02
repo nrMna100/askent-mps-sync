@@ -620,7 +620,7 @@ class ProductListScreen extends Screen
                         $min_price      = $this->processCellValue($row, $min_price_index, 2);
                         $discount       = $this->processCellValue($row, $discount_index, 2);
                         $mp_available   = (boolean)$this->processCellValue($row, $mp_available_index, 1);
-                        $image          = $row[$image_index] ?? null;
+                        $image          = $this->processCellValue($row, $image_index,3);
                         $ozon_barcode   = $this->processCellValue($row, $ozon_barcode_index);
                         $ozon_sku       = $this->processCellValue($row, $ozon_sku_index, 1);
                         $wb_barcode     = $this->processCellValue($row, $wb_barcode_index);
