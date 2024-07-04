@@ -42,14 +42,13 @@
             $headers = [
                 'Authorization' => $this->token
             ];
-            $from = $date_from ?? Carbon::now()->subMinutes(5)->toIso8601String();
+            $from = $date_from ?? Carbon::now()->subMinutes(5)->toDateTimeLocalString();
             $request = new Request('GET', "{$this->statistics_endpoint}/api/v1/supplier/orders?dateFrom={$from}", $headers);
             $response = $client->sendAsync($request)->wait();
 
             if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
                 return json_decode($response->getBody()->getContents());
             }
-
             return null;
         }
 
