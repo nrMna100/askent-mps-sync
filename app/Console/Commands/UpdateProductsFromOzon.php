@@ -64,6 +64,17 @@ class UpdateProductsFromOzon extends Command
                                 'description' => 'FBS склад',
                                 'context' => "{$current_stock} ➞ {$product->stocks->present}",
                             ]);
+
+                            $updated_product_stock = $product->count - ($current_stock - $product->stocks->present);
+
+                            ProductChange::create([
+                                'source' => 'CRM',
+                                'product_id' => $code->product_id,
+                                'description' => 'Остаток',
+                                'context' => "{$product->count} ➞ {$updated_product_stock}",
+                            ]);
+
+                            $product->fill(['count' => $updated_product_stock])->save();
                         }
 
                         $stocks->ozon_fbs = $product->stocks->present;

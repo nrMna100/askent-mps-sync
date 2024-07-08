@@ -39,6 +39,7 @@
                       'background-color: #cff4fc' => $source->source === 'Ozon',
                       'background-color: #eccccf' => $source->source === 'WildBerries',
                       'background-color: #fff3cd' => $source->source === 'Yandex.Market',
+                      'background-color: #E0E0E0' => $source->source === 'CRM',
                     ])>
                     @foreach($columns as $column)
                         {!! $column->buildTd($source, $loop->parent) !!}

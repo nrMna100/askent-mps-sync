@@ -16,6 +16,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('app:update-products-from-ozon')->everyFiveMinutes();
         $schedule->command('app:update-products-from-yandex-market')->everyFiveMinutes();
         $schedule->command('app:update-products-from-wb')->everyFiveMinutes();
+        $schedule->command('app:sync-stock-amount-between-mps')->everyFiveMinutes();
     }
 
     /**

@@ -338,9 +338,18 @@
                                                 'context' => "{$current_stock} ➞ {$stock->amount}",
                                             ]);
                                         }
-                                    }
 
-                                    $product->fill(['count' => $stock->amount])->save();
+                                        $updated_product_stock = $product->count - ($current_stock - $stock->amount);
+
+                                        ProductChange::create([
+                                            'source' => 'CRM',
+                                            'product_id' => $product->product_id,
+                                            'description' => 'Остаток',
+                                            'context' => "{$product->count} ➞ {$updated_product_stock}",
+                                        ]);
+
+                                        $product->fill(['count' => $updated_product_stock])->save();
+                                    }
 
                                     $product_stocks->fill([
                                         'wb_fbs' => $stock->amount,

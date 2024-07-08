@@ -93,6 +93,17 @@ class UpdateProductsFromYandexMarket extends Command
                                                 'description' => 'FBS склад',
                                                 'context'     => "{$current_fbs_stock} ➞ {$ya_fbs_stock}",
                                             ]);
+
+                                            $updated_product_stock = $product->count - ($current_fbs_stock - $ya_fbs_stock);
+
+                                            ProductChange::create([
+                                                'source' => 'CRM',
+                                                'product_id' => $product->product_id,
+                                                'description' => 'Остаток',
+                                                'context' => "{$product->count} ➞ {$updated_product_stock}",
+                                            ]);
+
+                                            $product->fill(['count' => $updated_product_stock])->save();
                                         }
                                         if ($current_fbo_stock != $ya_fbo_stock) {
                                             ProductChange::create([

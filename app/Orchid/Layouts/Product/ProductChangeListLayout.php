@@ -34,6 +34,7 @@
                             'Ozon'            => 'OZON',
                             'WildBerries'     => 'WB',
                             'Yandex.Market'   => 'YM',
+                            'CRM'             => 'CRM',
                         };
 
                         return $source;
