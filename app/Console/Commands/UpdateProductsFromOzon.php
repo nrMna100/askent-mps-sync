@@ -76,9 +76,6 @@ class UpdateProductsFromOzon extends Command
 
                             $product->fill(['count' => $updated_product_stock])->save();
                         }
-
-                        $stocks->ozon_fbs = $product->stocks->present;
-                        $stocks->save();
                     }
                 }
             }

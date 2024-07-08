@@ -350,11 +350,6 @@
 
                                         $product->fill(['count' => $updated_product_stock])->save();
                                     }
-
-                                    $product_stocks->fill([
-                                        'wb_fbs' => $stock->amount,
-                                        'product_id' => $product->id
-                                    ])->save();
                                 }
                             }
                         }

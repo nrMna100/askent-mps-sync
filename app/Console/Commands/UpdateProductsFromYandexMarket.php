@@ -82,10 +82,6 @@ class UpdateProductsFromYandexMarket extends Command
                                             }
                                         }
 
-                                        $stocks->yandex_market_fbs = $ya_fbs_stock;
-                                        $stocks->yandex_market_fbo = $ya_fbo_stock;
-                                        $stocks->save();
-
                                         if ($current_fbs_stock != $ya_fbs_stock) {
                                             ProductChange::create([
                                                 'source'      => 'Yandex.Market',
@@ -105,6 +101,7 @@ class UpdateProductsFromYandexMarket extends Command
 
                                             $product->fill(['count' => $updated_product_stock])->save();
                                         }
+
                                         if ($current_fbo_stock != $ya_fbo_stock) {
                                             ProductChange::create([
                                                 'source'      => 'Yandex.Market',
@@ -113,6 +110,9 @@ class UpdateProductsFromYandexMarket extends Command
                                                 'context'     => "{$current_fbo_stock} ➞ {$ya_fbo_stock}",
                                             ]);
                                         }
+
+                                        $stocks->yandex_market_fbo = $ya_fbo_stock;
+                                        $stocks->save();
                                     }
                                 }
                             }
