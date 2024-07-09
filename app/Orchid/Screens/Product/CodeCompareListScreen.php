@@ -87,11 +87,11 @@ class CodeCompareListScreen extends Screen
                     Input::make('code.ozon_barcode')
                         ->title('Ozon (артикул)'),
                     Input::make('code.ozon_sku')
-                        ->title('Ozon (код)'),
+                        ->title('Ozon (sku)'),
                     Input::make('code.wb_barcode')
                         ->title('WildBerries (артикул)'),
                     Input::make('code.wb_sku')
-                        ->title('WildBerries (код)'),
+                        ->title('WildBerries (sku)'),
                     Input::make('code.yandex_barcode')
                         ->title('Yandex.market (артикул)'),
                     Input::make('code.yandex_sku')

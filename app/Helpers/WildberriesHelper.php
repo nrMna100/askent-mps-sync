@@ -202,7 +202,7 @@
                 ]
             ]);
 
-            $request = new Request('POST', "{$this->suppliers_endpoint}/api/v3/stocks/{$this->warehouse}", $headers, $body);
+            $request = new Request('PUT', "{$this->suppliers_endpoint}/api/v3/stocks/{$this->warehouse}", $headers, $body);
             $response = $client->sendAsync($request)->wait();
 
             if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
@@ -350,6 +350,11 @@
 
                                         $product->fill(['count' => $updated_product_stock])->save();
                                     }
+
+                                    $product_stocks->fill([
+                                        'wb_fbs' => $stock->amount,
+                                        'product_id' => $product->id
+                                    ])->save();
                                 }
                             }
                         }

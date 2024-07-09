@@ -111,6 +111,7 @@ class UpdateProductsFromYandexMarket extends Command
                                             ]);
                                         }
 
+                                        $stocks->yandex_market_fbs = $ya_fbs_stock;
                                         $stocks->yandex_market_fbo = $ya_fbo_stock;
                                         $stocks->save();
                                     }

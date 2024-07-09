@@ -851,7 +851,7 @@ class ProductListScreen extends Screen
         }
         // Если указан Yandex.Market id и передан остаток
         if (
-            $product->codes()->yandex_sku
+            $product->code()->yandex_sku
             && (isset($request->product['yandex_market_fbs']))
         ) {
             // Если остаток не равен null и изменился
@@ -863,7 +863,7 @@ class ProductListScreen extends Screen
                 if ($ym) {
                     $ym_helper = new YandexMarketHelper($ym->token);
                     $status = $ym_helper->setCount(
-                        $product->codes()->yandex_sku,
+                        $product->code()->yandex_sku,
                         (int)$request->product['yandex_market_fbs']
                     );
                     if ($status) $yandex_update = 'Да';
