@@ -191,7 +191,8 @@
         {
             $client = new Client();
             $headers = [
-                'Authorization' => $this->token
+                'Authorization' => $this->token,
+                'content-type' => 'application/json'
             ];
             $body = json_encode([
                 'stocks' => [
