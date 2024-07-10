@@ -752,7 +752,7 @@ class ProductListScreen extends Screen
             ) {
                 $yandex = OrderSource::where('name', 'Яндекс.Маркет')->first();
                 if ($yandex) {
-                    $yandex_helper = new YandexMarketHelper($yandex->token);
+                    $yandex_helper = new YandexMarketHelper($yandex->token, $yandex->login);
                     $data = [
                         'offerId' => $product->code()?->yandex_sku,
                         'price' => [
@@ -869,7 +869,6 @@ class ProductListScreen extends Screen
                     if ($status) $yandex_update = 'Да';
                 }
             }
-
         }
 
         Alert::success('Остатки успешно обновлены!');

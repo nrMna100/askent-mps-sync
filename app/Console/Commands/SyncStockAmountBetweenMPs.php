@@ -41,7 +41,7 @@ class SyncStockAmountBetweenMPs extends Command
         $ozon        = OrderSource::where('name', 'Ozon')->first();
 
         $wb_helper = new WildberriesHelper($wb->token);
-        $ym_helper = new YandexMarketHelper($ym->token);
+        $ym_helper = new YandexMarketHelper($ym->token, $ym->login);
         $ozon_helper = new OzonHelper($ozon->token, $ozon->login);
 
         foreach ($products as $product) {
