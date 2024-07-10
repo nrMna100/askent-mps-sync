@@ -861,7 +861,7 @@ class ProductListScreen extends Screen
             ) {
                 $ym = OrderSource::where('name', 'Яндекс.Маркет')->first();
                 if ($ym) {
-                    $ym_helper = new YandexMarketHelper($ym->token);
+                    $ym_helper = new YandexMarketHelper($ym->token, $ym->login);
                     $status = $ym_helper->setCount(
                         $product->code()->yandex_sku,
                         (int)$request->product['yandex_market_fbs']

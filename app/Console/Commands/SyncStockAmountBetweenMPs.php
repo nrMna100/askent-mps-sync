@@ -36,12 +36,12 @@ class SyncStockAmountBetweenMPs extends Command
 
         $products = collect(Product::where("barcode", "BV.1.KK.красный")->get());
 
-        $wb        = OrderSource::where('name', 'WildBerries')->first();
-        $ym        = OrderSource::where('name', 'Яндекс.Маркет')->first();
-        $ozon        = OrderSource::where('name', 'Ozon')->first();
+        $wb   = OrderSource::where('name', 'WildBerries')->first();
+        $ym   = OrderSource::where('name', 'Яндекс.Маркет')->first();
+        $ozon = OrderSource::where('name', 'Ozon')->first();
 
-        $wb_helper = new WildberriesHelper($wb->token);
-        $ym_helper = new YandexMarketHelper($ym->token, $ym->login);
+        $wb_helper   = new WildberriesHelper($wb->token);
+        $ym_helper   = new YandexMarketHelper($ym->token, $ym->login);
         $ozon_helper = new OzonHelper($ozon->token, $ozon->login);
 
         foreach ($products as $product) {
@@ -53,6 +53,8 @@ class SyncStockAmountBetweenMPs extends Command
                         'description' => 'FBS склад (WB)',
                         'context' => "{$product->stocks()->wb_fbs} ➞ {$product->count}",
                     ]);
+
+                    $product->stocks()->fill(['wb_fbs' => $product->count])->save();
                 }
             }
 
@@ -64,6 +66,8 @@ class SyncStockAmountBetweenMPs extends Command
                         'description' => 'FBS склад (YM)',
                         'context' => "{$product->stocks()->yandex_market_fbs} ➞ {$product->count}",
                     ]);
+
+                    $product->stocks()->fill(['yandex_market_fbs' => $product->count])->save();
                 }
             }
 
@@ -75,6 +79,8 @@ class SyncStockAmountBetweenMPs extends Command
                         'description' => 'FBS склад (OZON)',
                         'context' => "{$product->stocks()->ozon_fbs} ➞ {$product->count}",
                     ]);
+
+                    $product->stocks()->fill(['ozon_fbs' => $product->count])->save();
                 }
             }
         }

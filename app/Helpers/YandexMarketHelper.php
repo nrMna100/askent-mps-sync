@@ -129,11 +129,13 @@
             ];
             $body = json_encode([
                 'skus' => [
-                    'sku' => $sku,
-                    'items' => [
-                        [
-                            'count' => $count,
-                            'updatedAt' => Carbon::now()->toIso8601String()
+                    [
+                        'sku' => $sku,
+                        'items' => [
+                            [
+                                'count' => $count,
+                                'updatedAt' => Carbon::now()->toIso8601String()
+                            ]
                         ]
                     ]
                 ]
