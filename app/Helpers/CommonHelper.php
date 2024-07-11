@@ -1,6 +1,8 @@
 <?php
 	namespace App\Helpers;
 
+    use Throwable;
+
     class CommonHelper
 	{
         public static function formatPrice ($price, $discount, $old_price):string
@@ -13,5 +15,10 @@
             $result_price .= "</span>";
 
             return $result_price;
+        }
+
+        public static function write_error (Throwable $e):string
+        {
+            return "Code: {$e->getCode()}" . PHP_EOL . 'Message: ' . trim($e->getMessage()) . PHP_EOL . "File: {$e->getFile()}";
         }
     }

@@ -2,7 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Helpers\CommonHelper;
 use App\Helpers\OzonHelper;
+use App\Helpers\TelegramHelper;
 use App\Helpers\WildberriesHelper;
 use App\Helpers\YandexMarketHelper;
 use App\Models\CodeCompare;
@@ -36,6 +38,8 @@ class ImportStocksFromMps extends Command
      */
     public function handle()
     {
+        $tg = new TelegramHelper();
+
         foreach (OrderSource::all() as $source) {
             if ($source->name === 'WildBerries') {
                 try {
@@ -64,7 +68,8 @@ class ImportStocksFromMps extends Command
                     // Обновление FBS остатков
                     $helper->syncFbsStocks();
                 } catch (\Throwable $e) {
-                    Log::error("Message: {$e->getMessage()}" . PHP_EOL . "Code: {$e->getCode()}" . PHP_EOL . "File: {$e->getFile()}");
+                    Log::error(CommonHelper::write_error($e));
+                    $tg->sendMessage(CommonHelper::write_error($e), config('services.telegram.groups.errors.id'));
                 }
             }
 
@@ -122,7 +127,8 @@ class ImportStocksFromMps extends Command
                         }
                     }
                 } catch (\Throwable $e) {
-                    Log::error("Message: {$e->getMessage()}" . PHP_EOL . "Code: {$e->getCode()}" . PHP_EOL . "File: {$e->getFile()}");
+                    Log::error(CommonHelper::write_error($e));
+                    $tg->sendMessage(CommonHelper::write_error($e), config('services.telegram.groups.errors.id'));
                 }
             }
 
@@ -215,7 +221,8 @@ class ImportStocksFromMps extends Command
                             }
                         });
                 } catch (\Throwable $e) {
-                    Log::error("Message: {$e->getMessage()}" . PHP_EOL . "Code: {$e->getCode()}" . PHP_EOL . "File: {$e->getFile()}");
+                    Log::error(CommonHelper::write_error($e));
+                    $tg->sendMessage(CommonHelper::write_error($e), config('services.telegram.groups.errors.id'));
                 }
             }
         }

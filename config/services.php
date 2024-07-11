@@ -31,4 +31,17 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'telegram' => [
+        'bot' => [
+            "token" => env('TG_BOT_TOKEN')
+        ],
+        'groups' => [
+            'errors' => [
+                'id' => env('TG_GROUPS_ERRORS_ID')
+            ],
+            'info' => [
+                'id' => env('TG_GROUPS_INFO_ID')
+            ]
+        ]
+    ],
 ];

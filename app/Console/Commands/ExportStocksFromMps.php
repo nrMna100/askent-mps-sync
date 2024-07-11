@@ -2,7 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Helpers\CommonHelper;
 use App\Helpers\OzonHelper;
+use App\Helpers\TelegramHelper;
 use App\Helpers\WildberriesHelper;
 use App\Helpers\YandexMarketHelper;
 use App\Models\OrderSource;
@@ -37,6 +39,8 @@ class ExportStocksFromMps extends Command
 
         $products = collect(Product::where("barcode", "BV.1.KK.красный")->get());
 
+        $tg = new TelegramHelper();
+
         $wb   = OrderSource::where('name', 'WildBerries')->first();
         $ozon = OrderSource::where('name', 'Ozon')->first();
         $ym   = OrderSource::where('name', 'Яндекс.Маркет')->first();
@@ -60,7 +64,8 @@ class ExportStocksFromMps extends Command
                     }
                 }
             } catch (\Throwable $e) {
-                Log::error("Message: {$e->getMessage()}" . PHP_EOL . "Code: {$e->getCode()}" . PHP_EOL . "File: {$e->getFile()}");
+                Log::error(CommonHelper::write_error($e));
+                $tg->sendMessage(CommonHelper::write_error($e), config('services.telegram.groups.errors.id'));
             }
 
             try {
@@ -77,7 +82,8 @@ class ExportStocksFromMps extends Command
                     }
                 }
             }  catch (\Throwable $e) {
-                Log::error("Message: {$e->getMessage()}" . PHP_EOL . "Code: {$e->getCode()}" . PHP_EOL . "File: {$e->getFile()}");
+                Log::error("Code: {$e->getCode()}" . PHP_EOL . 'Message: ' . trim($e->getMessage()) . PHP_EOL . "File: {$e->getFile()}");
+                $tg->sendMessage("Code: {$e->getCode()}" . PHP_EOL . 'Message: ' . trim($e->getMessage()) . PHP_EOL . "File: {$e->getFile()}", config('services.telegram.groups.errors.id'));
             }
 
             try {
@@ -95,6 +101,7 @@ class ExportStocksFromMps extends Command
                 }
             } catch (\Throwable $e) {
                 Log::error("Message: {$e->getMessage()}" . PHP_EOL . "Code: {$e->getCode()}" . PHP_EOL . "File: {$e->getFile()}");
+                $tg->sendMessage("Code: {$e->getCode()}" . PHP_EOL . 'Message: ' . trim($e->getMessage()) . PHP_EOL . "File: {$e->getFile()}", config('services.telegram.groups.errors.id'));
             }
         }
     }
