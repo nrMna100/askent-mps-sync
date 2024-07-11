@@ -1,0 +1,223 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Helpers\OzonHelper;
+use App\Helpers\WildberriesHelper;
+use App\Helpers\YandexMarketHelper;
+use App\Models\CodeCompare;
+use App\Models\OrderSource;
+use App\Models\Product;
+use App\Models\ProductChange;
+use App\Models\ProductPrice;
+use App\Models\ProductStock;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+
+class ImportStocksFromMps extends Command
+{
+    /**
+     * The name and signature of the console command.
+     *
+     * @var string
+     */
+    protected $signature = 'app:import-stocks-from-mps';
+
+    /**
+     * The console command description.
+     *
+     * @var string
+     */
+    protected $description = 'Command description';
+
+    /**
+     * Execute the console command.
+     */
+    public function handle()
+    {
+        foreach (OrderSource::all() as $source) {
+            if ($source->name === 'WildBerries') {
+                try {
+                    $helper = new WildberriesHelper($source->token);
+                    $products = $helper->getProducts();
+                    foreach ($products as $product) {
+                        $old_price = $product->sizes[0]->price;
+                        $price = $product->sizes[0]->discountedPrice;
+
+                        $product_id = CodeCompare::where('wb_sku', $product->nmID)->first()?->product_id;
+                        if ($product_id) {
+                            $prices = ProductPrice::where('product_id', $product_id)->firstOrNew();
+                            $prices
+                                ->fill([
+                                    'product_id' => $product_id,
+                                    'wb_price' => $price,
+                                    'wb_discount' => round(($old_price - $price) * 100 / $old_price),
+                                    'wb_old_price' => $old_price
+                                ])
+                                ->save();
+                        }
+                    }
+
+                    // Обновление FBO остатков
+                    $helper->syncFboStocks();
+                    // Обновление FBS остатков
+                    $helper->syncFbsStocks();
+                } catch (\Throwable $e) {
+                    Log::error("Message: {$e->getMessage()}" . PHP_EOL . "Code: {$e->getCode()}" . PHP_EOL . "File: {$e->getFile()}");
+                }
+            }
+
+            if ($source->name === 'Ozon') {
+                try {
+                    $helper = new OzonHelper($source->token, $source->login);
+                    $apiProducts = $helper->getProducts();
+                    foreach ($apiProducts as $apiProduct) {
+                        $old_price = $apiProduct->price;
+                        $price = strlen($apiProduct->marketing_price) ? $apiProduct->marketing_price : $apiProduct->old_price;
+
+                        $code = CodeCompare::where('ozon_barcode', $apiProduct->offer_id)->first();
+                        if ($code?->product_id) {
+                            $code->fill([
+                                'ozon_sku' => $apiProduct->sku,
+                                'ozon_id' => $apiProduct->id
+                            ])->save();
+                            $prices = ProductPrice::where('product_id', $code->product_id)->firstOrNew();
+                            $prices
+                                ->fill([
+                                    'product_id' => $code->product_id,
+                                    'ozon_price' => $price,
+                                    'ozon_discount' => round(($old_price - $price) * 100 / $old_price),
+                                    'ozon_old_price' => $old_price
+                                ])
+                                ->save();
+                            $stocks = ProductStock::where('product_id', $code->product_id)->first();
+                            if ($stocks) {
+                                $current_stock = $stocks->ozon_fbs ?? 0;
+                                if ($current_stock != $apiProduct->stocks->present) {
+                                    $product = Product::find($code->product_id);
+
+                                    ProductChange::create([
+                                        'source' => 'Ozon',
+                                        'product_id' => $code->product_id,
+                                        'description' => 'FBS склад',
+                                        'context' => "{$current_stock} ➞ {$apiProduct->stocks->present}",
+                                    ]);
+
+                                    $updated_product_stock = $product->count - ($current_stock - $apiProduct->stocks->present);
+
+                                    ProductChange::create([
+                                        'source' => 'CRM',
+                                        'product_id' => $code->product_id,
+                                        'description' => 'Остаток',
+                                        'context' => "{$product->count} ➞ {$updated_product_stock}",
+                                    ]);
+
+                                    $product->fill(['count' => $updated_product_stock])->save();
+                                }
+
+                                $stocks->ozon_fbs = $apiProduct->stocks->present;
+                                $stocks->save();
+                            }
+                        }
+                    }
+                } catch (\Throwable $e) {
+                    Log::error("Message: {$e->getMessage()}" . PHP_EOL . "Code: {$e->getCode()}" . PHP_EOL . "File: {$e->getFile()}");
+                }
+            }
+
+            if ($source->name === 'Яндекс.Маркет') {
+                try {
+                    $helper = new YandexMarketHelper($source->token, $source->login);
+
+                    DB::table('code_compares')->orderBy('id')
+                        ->chunk(500, function ($ya_products) use ($helper) {
+                            $skus = $ya_products
+                                ->where('yandex_sku', '!=', '0')
+                                ->where('yandex_sku', '!=', null)
+                                ->pluck('yandex_sku')
+                                ->toArray();
+                            $ya_products = $helper->getProducts($skus);
+
+                            if ($ya_products) {
+                                foreach ($ya_products as $ya_product) {
+
+                                    if (isset($ya_product->shopSku)) {
+                                        $product = CodeCompare::where('yandex_sku', $ya_product->shopSku)->first()?->product;
+
+                                        if ($product) {
+                                            $prices = ProductPrice::where('product_id', $product->id)->first();
+                                            if ($prices && isset($ya_product->price)) {
+                                                $prices->ya_market_price = $ya_product->price;
+                                                $prices->save();
+                                            }
+
+                                            $stocks = ProductStock::where('product_id', $product->id)->first();
+                                            if ($stocks) {
+                                                $ya_fbo_stock = 0;
+                                                $ya_fbs_stock = 0;
+                                                $stocks = $product->stocks();
+
+                                                $current_fbs_stock = $stocks->yandex_market_fbs ?? 0;
+                                                $current_fbo_stock = $stocks->yandex_market_fbo ?? 0;
+
+                                                if (isset($ya_product->warehouses) && is_array($ya_product->warehouses)) {
+                                                    foreach ($ya_product->warehouses as $warehouse) {
+                                                        if (isset($warehouse->stocks) && is_array($warehouse->stocks)) {
+                                                            foreach ($warehouse->stocks as $stock) {
+                                                                if ($stock->type === 'AVAILABLE') {
+                                                                    $ya_fbs_stock = $stock->count ?? 0;
+                                                                }
+                                                                if ($stock->type === 'FREEZE') {
+                                                                    $ya_fbo_stock = $stock->count ?? 0;
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+
+                                                if ($current_fbs_stock != $ya_fbs_stock) {
+                                                    ProductChange::create([
+                                                        'source' => 'Yandex.Market',
+                                                        'product_id' => $product->id,
+                                                        'description' => 'FBS склад',
+                                                        'context' => "{$current_fbs_stock} ➞ {$ya_fbs_stock}",
+                                                    ]);
+
+                                                    $updated_product_stock = $product->count - ($current_fbs_stock - $ya_fbs_stock);
+
+                                                    ProductChange::create([
+                                                        'source' => 'CRM',
+                                                        'product_id' => $product->product_id,
+                                                        'description' => 'Остаток',
+                                                        'context' => "{$product->count} ➞ {$updated_product_stock}",
+                                                    ]);
+
+                                                    $product->fill(['count' => $updated_product_stock])->save();
+                                                }
+
+                                                if ($current_fbo_stock != $ya_fbo_stock) {
+                                                    ProductChange::create([
+                                                        'source' => 'Yandex.Market',
+                                                        'product_id' => $product->id,
+                                                        'description' => 'FBO склад',
+                                                        'context' => "{$current_fbo_stock} ➞ {$ya_fbo_stock}",
+                                                    ]);
+                                                }
+
+                                                $stocks->yandex_market_fbs = $ya_fbs_stock;
+                                                $stocks->yandex_market_fbo = $ya_fbo_stock;
+                                                $stocks->save();
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        });
+                } catch (\Throwable $e) {
+                    Log::error("Message: {$e->getMessage()}" . PHP_EOL . "Code: {$e->getCode()}" . PHP_EOL . "File: {$e->getFile()}");
+                }
+            }
+        }
+    }
+}
