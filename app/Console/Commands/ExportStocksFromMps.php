@@ -82,8 +82,8 @@ class ExportStocksFromMps extends Command
                     }
                 }
             }  catch (\Throwable $e) {
-                Log::error("Code: {$e->getCode()}" . PHP_EOL . 'Message: ' . trim($e->getMessage()) . PHP_EOL . "File: {$e->getFile()}");
-                $tg->sendMessage("Code: {$e->getCode()}" . PHP_EOL . 'Message: ' . trim($e->getMessage()) . PHP_EOL . "File: {$e->getFile()}", config('services.telegram.groups.errors.id'));
+                Log::error(CommonHelper::write_error($e));
+                $tg->sendMessage(CommonHelper::write_error($e), config('services.telegram.groups.errors.id'));
             }
 
             try {
@@ -100,8 +100,8 @@ class ExportStocksFromMps extends Command
                     }
                 }
             } catch (\Throwable $e) {
-                Log::error("Message: {$e->getMessage()}" . PHP_EOL . "Code: {$e->getCode()}" . PHP_EOL . "File: {$e->getFile()}");
-                $tg->sendMessage("Code: {$e->getCode()}" . PHP_EOL . 'Message: ' . trim($e->getMessage()) . PHP_EOL . "File: {$e->getFile()}", config('services.telegram.groups.errors.id'));
+                Log::error(CommonHelper::write_error($e));
+                $tg->sendMessage(CommonHelper::write_error($e), config('services.telegram.groups.errors.id'));
             }
         }
     }
