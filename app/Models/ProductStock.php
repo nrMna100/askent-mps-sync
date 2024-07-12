@@ -22,7 +22,7 @@ class ProductStock extends Model
         'ozon_fbo',
         'ozon_fbs',
         'ozon_fbs_reserved',
-        'yandex_market_fbo',
+        'yandex_market_fbs_reserved',
         'yandex_market_fbs',
         'sync_stocks',
     ];
@@ -38,7 +38,7 @@ class ProductStock extends Model
         'ozon_fbo' => 'array',
         'ozon_fbs' => 'array',
         'ozon_fbs_reserved' => 'array',
-        'yandex_market_fbo' => 'array',
+        'yandex_market_fbs_reserved' => 'array',
         'yandex_market_fbs' => 'array',
         'sync_stocks' => 'boolean'
     ];
@@ -59,7 +59,7 @@ class ProductStock extends Model
         'ozon_fbo',
         'ozon_fbs',
         'ozon_fbs_reserved',
-        'yandex_market_fbo',
+        'yandex_market_fbs_reserved',
         'yandex_market_fbs',
     ];
 

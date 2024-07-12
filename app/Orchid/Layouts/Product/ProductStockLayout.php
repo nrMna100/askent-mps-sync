@@ -74,7 +74,7 @@
                 TD::make('ozon_fbs', 'FBS (Ozon)')
                     ->sort()
                     ->width(150),
-                TD::make('yandex_market_fbo', 'Резерв (ЯМ)')
+                TD::make('yandex_market_fbs_reserved', 'Резерв (ЯМ)')
                     ->sort()
                     ->width(150),
                 TD::make('yandex_market_fbs', 'FBS (ЯМ)')

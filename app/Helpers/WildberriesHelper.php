@@ -344,7 +344,7 @@
 
                                         ProductChange::create([
                                             'source' => 'CRM',
-                                            'product_id' => $product->product_id,
+                                            'product_id' => $product->id,
                                             'description' => 'Остаток',
                                             'context' => "{$product->count} ➞ {$updated_product_stock}",
                                         ]);

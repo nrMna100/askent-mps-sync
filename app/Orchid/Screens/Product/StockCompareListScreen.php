@@ -123,7 +123,7 @@ class StockCompareListScreen extends Screen
                     ->align(TD::ALIGN_RIGHT)
                     ->sort()
                     ->width(150),
-                TD::make('yandex_market_fbo', 'Резерв (ЯМ)')
+                TD::make('yandex_market_fbs_reserved', 'Резерв (ЯМ)')
                     ->align(TD::ALIGN_RIGHT)
                     ->sort()
                     ->width(150),

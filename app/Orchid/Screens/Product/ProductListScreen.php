@@ -335,12 +335,6 @@ class ProductListScreen extends Screen
                         ->min(0)
                         ->max(999999)
                         ->step(1),
-                    Input::make('product.yandex_market_fbo')
-                        ->title('Yandex.Market (FBO)')
-                        ->type('number')
-                        ->min(0)
-                        ->max(999999)
-                        ->step(1),
                     Input::make('product.yandex_market_fbs')
                         ->title('Yandex.Market (FBS)')
                         ->type('number')
@@ -490,7 +484,6 @@ class ProductListScreen extends Screen
                 'ozon_fbs'          => (int)$stock?->ozon_fbs,
                 'wb_fbo'            => (int)$stock?->wb_fbo,
                 'wb_fbs'            => (int)$stock?->wb_fbs,
-                'yandex_market_fbo' => (int)$stock?->yandex_market_fbo,
                 'yandex_market_fbs' => (int)$stock?->yandex_market_fbs,
                 'sync_stocks'       => $stock?->sync_stocks
             ]

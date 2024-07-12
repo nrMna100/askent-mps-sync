@@ -100,8 +100,17 @@ class ImportStocksFromMps extends Command
                             if ($stocks) {
                                 $current_stock = $stocks->ozon_fbs ?? 0;
 
+                                if ($stocks->ozon_fbs_reserved !== $apiProduct->stocks->reserved) {
+                                    ProductChange::create([
+                                        'source' => 'Ozon',
+                                        'product_id' => $code->product_id,
+                                        'description' => 'FBS Резерв',
+                                        'context' => "{$stocks->ozon_fbs_reserved} ➞ {$apiProduct->stocks->reserved}",
+                                    ]);
+                                }
                                 $stocks->ozon_fbs_reserved = $apiProduct->stocks->reserved;
                                 $stocks->save();
+
                                 $current_stock_minus_reserved = $apiProduct->stocks->present - $stocks->ozon_fbs_reserved;
 
                                 if ($current_stock !== $current_stock_minus_reserved) {
@@ -165,12 +174,12 @@ class ImportStocksFromMps extends Command
 
                                             $stocks = ProductStock::where('product_id', $product->id)->first();
                                             if ($stocks) {
-                                                $ya_fbo_stock = 0;
+                                                $ya_fbs_reserved = 0;
                                                 $ya_fbs_stock = 0;
                                                 $stocks = $product->stocks();
 
                                                 $current_fbs_stock = $stocks->yandex_market_fbs ?? 0;
-                                                $current_fbo_stock = $stocks->yandex_market_fbo ?? 0;
+                                                $current_fbs_reserved_stock = $stocks->yandex_market_fbs_reserved ?? 0;
 
                                                 if (isset($ya_product->warehouses) && is_array($ya_product->warehouses)) {
                                                     foreach ($ya_product->warehouses as $warehouse) {
@@ -180,7 +189,7 @@ class ImportStocksFromMps extends Command
                                                                     $ya_fbs_stock = $stock->count ?? 0;
                                                                 }
                                                                 if ($stock->type === 'FREEZE') {
-                                                                    $ya_fbo_stock = $stock->count ?? 0;
+                                                                    $ya_fbs_reserved = $stock->count ?? 0;
                                                                 }
                                                             }
                                                         }
@@ -199,7 +208,7 @@ class ImportStocksFromMps extends Command
 
                                                     ProductChange::create([
                                                         'source' => 'CRM',
-                                                        'product_id' => $product->product_id,
+                                                        'product_id' => $product->id,
                                                         'description' => 'Остаток',
                                                         'context' => "{$product->count} ➞ {$updated_product_stock}",
                                                     ]);
@@ -207,17 +216,17 @@ class ImportStocksFromMps extends Command
                                                     $product->fill(['count' => $updated_product_stock])->save();
                                                 }
 
-                                                if ($current_fbo_stock != $ya_fbo_stock) {
+                                                if ($current_fbs_reserved_stock != $ya_fbs_reserved) {
                                                     ProductChange::create([
                                                         'source' => 'Yandex.Market',
                                                         'product_id' => $product->id,
-                                                        'description' => 'FBO склад',
-                                                        'context' => "{$current_fbo_stock} ➞ {$ya_fbo_stock}",
+                                                        'description' => 'FBS Резерв',
+                                                        'context' => "{$current_fbs_reserved_stock} ➞ {$ya_fbs_reserved}",
                                                     ]);
                                                 }
 
                                                 $stocks->yandex_market_fbs = $ya_fbs_stock;
-                                                $stocks->yandex_market_fbo = $ya_fbo_stock;
+                                                $stocks->yandex_market_fbs_reserved = $ya_fbs_reserved;
                                                 $stocks->save();
                                             }
                                         }
