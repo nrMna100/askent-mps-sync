@@ -115,6 +115,10 @@ class StockCompareListScreen extends Screen
                     ->align(TD::ALIGN_RIGHT)
                     ->sort()
                     ->width(150),
+                TD::make('ozon_fbs_reserved', 'Резерв (Ozon)')
+                    ->align(TD::ALIGN_RIGHT)
+                    ->sort()
+                    ->width(150),
                 TD::make('ozon_fbs', 'FBS (Ozon)')
                     ->align(TD::ALIGN_RIGHT)
                     ->sort()

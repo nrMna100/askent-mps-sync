@@ -99,17 +99,22 @@ class ImportStocksFromMps extends Command
                             $stocks = ProductStock::where('product_id', $code->product_id)->first();
                             if ($stocks) {
                                 $current_stock = $stocks->ozon_fbs ?? 0;
-                                if ($current_stock != $apiProduct->stocks->present) {
+
+                                $stocks->ozon_fbs_reserved = $apiProduct->stocks->reserved;
+                                $stocks->save();
+                                $current_stock_minus_reserved = $apiProduct->stocks->present - $stocks->ozon_fbs_reserved;
+
+                                if ($current_stock !== $current_stock_minus_reserved) {
                                     $product = Product::find($code->product_id);
 
                                     ProductChange::create([
                                         'source' => 'Ozon',
                                         'product_id' => $code->product_id,
                                         'description' => 'FBS склад',
-                                        'context' => "{$current_stock} ➞ {$apiProduct->stocks->present}",
+                                        'context' => "{$current_stock} ➞ {$current_stock_minus_reserved}",
                                     ]);
 
-                                    $updated_product_stock = $product->count - ($current_stock - $apiProduct->stocks->present);
+                                    $updated_product_stock = $product->count - ($current_stock - $current_stock_minus_reserved);
 
                                     ProductChange::create([
                                         'source' => 'CRM',
@@ -121,7 +126,7 @@ class ImportStocksFromMps extends Command
                                     $product->fill(['count' => $updated_product_stock])->save();
                                 }
 
-                                $stocks->ozon_fbs = $apiProduct->stocks->present;
+                                $stocks->ozon_fbs = $current_stock_minus_reserved;
                                 $stocks->save();
                             }
                         }
