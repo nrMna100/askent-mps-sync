@@ -49,7 +49,7 @@ class ImportStocksFromMps extends Command
                         $old_price = $product->sizes[0]->price;
                         $price = $product->sizes[0]->discountedPrice;
 
-                        $product_id = CodeCompare::where('wb_sku', $product->nmID)->first()?->product_id;
+                        $product_id = CodeCompare::where('wb_id', $product->nmID)->first()?->product_id;
                         if ($product_id) {
                             $prices = ProductPrice::where('product_id', $product_id)->firstOrNew();
                             $prices

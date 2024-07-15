@@ -16,7 +16,7 @@
          */
         public function name(): string
         {
-            return 'Yandex.Market код';
+            return 'Yandex.Market sku';
         }
 
         /**

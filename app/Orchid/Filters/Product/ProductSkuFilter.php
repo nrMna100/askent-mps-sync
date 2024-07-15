@@ -15,7 +15,7 @@
          */
         public function name(): string
         {
-            return 'Код';
+            return 'Sku';
         }
 
         /**
@@ -48,7 +48,7 @@
             return [
                 Input::make('sku')
                     ->value($this->request->get('sku'))
-                    ->title('Код'),
+                    ->title('Sku'),
             ];
         }
 

@@ -16,7 +16,7 @@ class ProductSkuFilter extends Filter
      */
     public function name(): string
     {
-        return 'Код';
+        return 'Sku';
     }
 
     /**
@@ -50,7 +50,7 @@ class ProductSkuFilter extends Filter
         return [
             Input::make('sku')
                 ->value($this->request->get('sku'))
-                ->title('Код'),
+                ->title('Sku'),
         ];
     }
 

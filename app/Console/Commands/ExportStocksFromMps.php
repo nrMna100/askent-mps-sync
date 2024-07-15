@@ -51,11 +51,11 @@ class ExportStocksFromMps extends Command
         foreach ($productStocks as $productStock) {
             if (is_null($productStock->product()->count)) continue;
 
-            $product = Product::where('id', $productStock->product_id)->first();
+            $product = Product::find($productStock->product_id);
 
             try {
                 if ($productStock->product()->count !== $productStock->wb_fbs) {
-                    if ($wb && $wb_helper->setCount($product->sku, $productStock->product()->count)) {
+                    if ($wb && $wb_helper->setCount($product->code()->wb_sku, $productStock->product()->count)) {
                         ProductChange::create([
                             'source' => 'CRM',
                             'product_id' => $product->id,

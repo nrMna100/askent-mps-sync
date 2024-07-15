@@ -115,17 +115,17 @@
         /**
          * Get product prices and discounts
          *
-         * @param string $wb_sku
+         * @param string $wb_id
          * @return object|null
          */
-        public function getProductPrices(string $wb_sku):?object
+        public function getProductPrices(string $wb_id):?object
         {
             $client = new Client();
             $headers = [
                 'Authorization' => $this->token
             ];
 
-            $request = new Request('GET', "{$this->discounts_prices_endpoint}/api/v2/list/goods/filter?limit=1&filterNmID={$wb_sku}", $headers);
+            $request = new Request('GET', "{$this->discounts_prices_endpoint}/api/v2/list/goods/filter?limit=1&filterNmID={$wb_id}", $headers);
             $response = $client->sendAsync($request)->wait();
 
             if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
@@ -216,12 +216,12 @@
         /**
          * Update product price and discount
          *
-         * @param int $wb_sku
+         * @param int $wb_id
          * @param int $price
          * @param int $discount
          * @return bool
          */
-        public function setPrice(int $wb_sku, int $price, int $discount = 0):bool
+        public function setPrice(int $wb_id, int $price, int $discount = 0):bool
         {
             $client = new Client();
             $headers = [
@@ -230,7 +230,7 @@
             $body = json_encode([
                 'data' => [
                     [
-                        'nmID'      => $wb_sku,
+                        'nmID'      => $wb_id,
                         'price'     => $price,
                         'discount'  => $discount
                     ]
@@ -261,7 +261,7 @@
 
                 if ($stocks) {
                     foreach ($stocks as $stock) {
-                        $product_id = CodeCompare::where('wb_sku', $stock->nmId)->first()?->product_id;
+                        $product_id = CodeCompare::where('wb_id', $stock->nmId)->first()?->product_id;
                         if ($product_id) {
                             $product_stocks = ProductStock::where('product_id', $product_id)->firstOrNew();
 

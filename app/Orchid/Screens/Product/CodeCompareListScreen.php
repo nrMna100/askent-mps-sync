@@ -9,6 +9,7 @@ use App\Orchid\Filters\Product\OzonSkuFilter;
 use App\Orchid\Filters\Product\ProductCode\ProductBarcodeFilter;
 use App\Orchid\Filters\Product\ProductCode\ProductSkuFilter;
 use App\Orchid\Filters\Product\WbBarcodeFilter;
+use App\Orchid\Filters\Product\WbIdFilter;
 use App\Orchid\Filters\Product\WbSkuFilter;
 use App\Orchid\Filters\Product\YandexBarcodeFilter;
 use App\Orchid\Filters\Product\YandexSkuFilter;
@@ -43,6 +44,7 @@ class CodeCompareListScreen extends Screen
                 OzonIdFilter::class,
                 WbBarcodeFilter::class,
                 WbSkuFilter::class,
+                WbIdFilter::class,
                 YandexBarcodeFilter::class,
                 YandexSkuFilter::class
             ])
@@ -92,6 +94,8 @@ class CodeCompareListScreen extends Screen
                         ->title('WildBerries (артикул)'),
                     Input::make('code.wb_sku')
                         ->title('WildBerries (sku)'),
+                    Input::make('code.wb_id')
+                        ->title('WildBerries (id)'),
                     Input::make('code.yandex_barcode')
                         ->title('Yandex.market (артикул)'),
                     Input::make('code.yandex_sku')
@@ -174,6 +178,7 @@ class CodeCompareListScreen extends Screen
                     'ozon_sku' => $code->ozon_sku,
                     'wb_barcode' => $code->wb_barcode,
                     'wb_sku' => $code->wb_sku,
+                    'wb_id' => $code->wb_id,
                     'yandex_barcode' => $code->yandex_barcode,
                     'yandex_sku' => $code->yandex_sku,
                 ]

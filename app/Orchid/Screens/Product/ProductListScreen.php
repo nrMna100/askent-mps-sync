@@ -153,7 +153,7 @@ class ProductListScreen extends Screen
 									</tr>
 									<tr>
 										<td>sku</td>
-										<td>Код товара (строка)</td>
+										<td>Sku товара (строка)</td>
 										<td>Нет</td>
 									</tr>
 									<tr>
@@ -213,7 +213,7 @@ class ProductListScreen extends Screen
 									</tr>
 									<tr>
 										<td>ozon_sku</td>
-										<td>Код товара для Ozon</td>
+										<td>Sku товара для Ozon</td>
 										<td>Нет</td>
 									</tr>
 									<tr>
@@ -223,7 +223,7 @@ class ProductListScreen extends Screen
 									</tr>
 									<tr>
 										<td>wb_sku</td>
-										<td>Код товара для WildBerries</td>
+										<td>Sku товара для WildBerries</td>
 										<td>Нет</td>
 									</tr>
 									<tr>
@@ -233,7 +233,7 @@ class ProductListScreen extends Screen
 									</tr>
 									<tr>
 										<td>yandex_sku</td>
-										<td>Код товара для Yandex.Market</td>
+										<td>Sku товара для Yandex.Market</td>
 										<td>Нет</td>
 									</tr>
 								</tbody>
@@ -518,9 +518,10 @@ class ProductListScreen extends Screen
             $sheet->setCellValue('M1', 'ozon_sku');
             $sheet->setCellValue('N1', 'wb_barcode');
             $sheet->setCellValue('O1', 'wb_sku');
-            $sheet->setCellValue('P1', 'yandex_barcode');
-            $sheet->setCellValue('Q1', 'yandex_sku');
-            $sheet->setCellValue('R1', 'sku');
+            $sheet->setCellValue('P1', 'wb_id');
+            $sheet->setCellValue('Q1', 'yandex_barcode');
+            $sheet->setCellValue('R1', 'yandex_sku');
+            $sheet->setCellValue('S1', 'sku');
 
             $row = 2;
             foreach ($products as $product) {
@@ -539,9 +540,10 @@ class ProductListScreen extends Screen
                 $sheet->setCellValue("M{$row}", $product->code()?->ozon_sku);
                 $sheet->setCellValue("N{$row}", $product->code()?->wb_barcode);
                 $sheet->setCellValue("O{$row}", $product->code()?->wb_sku);
-                $sheet->setCellValue("P{$row}", $product->code()?->yandex_barcode);
-                $sheet->setCellValue("Q{$row}", $product->code()?->yandex_sku);
-                $sheet->setCellValue("R{$row}", $product->sku);
+                $sheet->setCellValue("P{$row}", $product->code()?->wb_id);
+                $sheet->setCellValue("Q{$row}", $product->code()?->yandex_barcode);
+                $sheet->setCellValue("R{$row}", $product->code()?->yandex_sku);
+                $sheet->setCellValue("S{$row}", $product->sku);
 
                 $row++;
             }
@@ -594,6 +596,7 @@ class ProductListScreen extends Screen
                 $ozon_sku_index         = array_search('ozon_sku', $headers);
                 $wb_barcode_index       = array_search('wb_barcode', $headers);
                 $wb_sku_index           = array_search('wb_sku', $headers);
+                $wb_id_index            = array_search('wb_id', $headers);
                 $yandex_barcode_index   = array_search('yandex_barcode', $headers);
                 $yandex_sku_index       = array_search('yandex_sku', $headers);
 
@@ -618,6 +621,7 @@ class ProductListScreen extends Screen
                         $ozon_sku       = $this->processCellValue($row, $ozon_sku_index, 1);
                         $wb_barcode     = $this->processCellValue($row, $wb_barcode_index);
                         $wb_sku         = $this->processCellValue($row, $wb_sku_index, 1);
+                        $wb_id          = $this->processCellValue($row, $wb_id_index, 1);
                         $yandex_barcode = $this->processCellValue($row, $yandex_barcode_index);
                         $yandex_sku     = $this->processCellValue($row, $yandex_sku_index, 4);
 
@@ -643,6 +647,7 @@ class ProductListScreen extends Screen
                         if ($ozon_sku)          $code_compare->ozon_sku         = $ozon_sku;
                         if ($wb_barcode)        $code_compare->wb_barcode       = $wb_barcode;
                         if ($wb_sku)            $code_compare->wb_sku           = $wb_sku;
+                        if ($wb_id)             $code_compare->wb_id            = $wb_id;
                         if ($yandex_barcode)    $code_compare->yandex_barcode   = $yandex_barcode;
                         if ($yandex_sku)        $code_compare->yandex_sku       = $yandex_sku;
                         $code_compare->save();
@@ -712,7 +717,7 @@ class ProductListScreen extends Screen
         }
         // Если указан Wb sku и передана любая цена
         if (
-            $product->code()?->wb_sku
+            $product->code()?->wb_id
             && (isset($request->product['wb_price']) || isset($request->product['wb_discount']))
         ) {
             // Если цена не равна null и изменилась
@@ -725,7 +730,7 @@ class ProductListScreen extends Screen
                 if ($wb) {
                     $wb_helper = new WildberriesHelper($wb->token);
                     $status = $wb_helper->setPrice(
-                        (int)$product->code()->wb_sku,
+                        (int)$product->code()->wb_id,
                         (int)$request->product['wb_price'],
                         (int)$request->product['wb_discount']
                     );

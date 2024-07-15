@@ -16,7 +16,7 @@
          */
         public function name(): string
         {
-            return 'Ozon код';
+            return 'Ozon sku';
         }
 
         /**
@@ -50,7 +50,7 @@
             return [
                 Input::make('ozon_sku')
                     ->value($this->request->get('ozon_sku'))
-                    ->title('Ozon код'),
+                    ->title('Ozon sku'),
             ];
         }
 
