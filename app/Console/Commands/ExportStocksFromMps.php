@@ -10,6 +10,7 @@ use App\Helpers\YandexMarketHelper;
 use App\Models\OrderSource;
 use App\Models\Product;
 use App\Models\ProductChange;
+use App\Models\ProductStock;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
@@ -34,10 +35,8 @@ class ExportStocksFromMps extends Command
      */
     public function handle()
     {
-//        $products = Product::all();
-//        if ($products->isEmpty()) return;
-
-        $products = collect(Product::where("barcode", "BV.1.KK.красный")->get());
+        $productStocks = ProductStock::all();
+        if ($productStocks->isEmpty()) return;
 
         $tg = new TelegramHelper();
 
@@ -49,18 +48,22 @@ class ExportStocksFromMps extends Command
         $ozon_helper = new OzonHelper($ozon->token, $ozon->login);
         $ym_helper   = new YandexMarketHelper($ym->token, $ym->login);
 
-        foreach ($products as $product) {
+        foreach ($productStocks as $productStock) {
+            if (is_null($productStock->product()->count)) continue;
+
+            $product = Product::where('id', $productStock->product_id)->first();
+
             try {
-                if ($product->count !== $product->stocks()->wb_fbs) {
-                    if ($wb && $wb_helper->setCount($product->sku, $product->count)) {
+                if ($productStock->product()->count !== $productStock->wb_fbs) {
+                    if ($wb && $wb_helper->setCount($product->sku, $productStock->product()->count)) {
                         ProductChange::create([
                             'source' => 'CRM',
                             'product_id' => $product->id,
                             'description' => 'FBS склад (WB)',
-                            'context' => "{$product->stocks()->wb_fbs} ➞ {$product->count}",
+                            'context' => "{$productStock->wb_fbs} ➞ {$productStock->product()->count}",
                         ]);
 
-                        $product->stocks()->fill(['wb_fbs' => $product->count])->save();
+                        $productStock->fill(['wb_fbs' => $productStock->product()->count])->save();
                     }
                 }
             } catch (\Throwable $e) {
@@ -69,16 +72,16 @@ class ExportStocksFromMps extends Command
             }
 
             try {
-                if ($product->count !== $product->stocks()->ozon_fbs) {
-                    if ($ozon_helper && $ozon_helper->setCount($product->code()->ozon_barcode, (int)$product->code()->ozon_id, $product->count)) {
+                if ($productStock->product()->count !== $productStock->ozon_fbs) {
+                    if ($ozon_helper && $ozon_helper->setCount($product->code()->ozon_barcode, (int)$product->code()->ozon_id, $productStock->product()->count)) {
                         ProductChange::create([
                             'source' => 'CRM',
                             'product_id' => $product->id,
                             'description' => 'FBS склад (OZON)',
-                            'context' => "{$product->stocks()->ozon_fbs} ➞ {$product->count}",
+                            'context' => "{$productStock->ozon_fbs} ➞ {$productStock->product()->count}",
                         ]);
 
-                        $product->stocks()->fill(['ozon_fbs' => $product->count])->save();
+                        $productStock->fill(['ozon_fbs' => $productStock->product()->count])->save();
                     }
                 }
             }  catch (\Throwable $e) {
@@ -87,16 +90,16 @@ class ExportStocksFromMps extends Command
             }
 
             try {
-                if ($product->count !== $product->stocks()->yandex_market_fbs) {
-                    if ($ym_helper && $ym_helper->setCount($product->code()->yandex_sku, $product->count)) {
+                if ($productStock->product()->count !== $productStock->yandex_market_fbs) {
+                    if ($ym_helper && $ym_helper->setCount($product->code()->yandex_sku, $productStock->product()->count)) {
                         ProductChange::create([
                             'source' => 'CRM',
                             'product_id' => $product->id,
                             'description' => 'FBS склад (YM)',
-                            'context' => "{$product->stocks()->yandex_market_fbs} ➞ {$product->count}",
+                            'context' => "{$productStock->yandex_market_fbs} ➞ {$productStock->product()->count}",
                         ]);
 
-                        $product->stocks()->fill(['yandex_market_fbs' => $product->count])->save();
+                        $productStock->fill(['yandex_market_fbs' => $productStock->product()->count])->save();
                     }
                 }
             } catch (\Throwable $e) {
