@@ -227,6 +227,11 @@ class ProductListScreen extends Screen
 										<td>Нет</td>
 									</tr>
 									<tr>
+										<td>wb_id</td>
+										<td>Id товара для WildBerries</td>
+										<td>Нет</td>
+									</tr>
+									<tr>
 										<td>yandex_barcode</td>
 										<td>Артикул товара для Yandex.Market</td>
 										<td>Нет</td>
