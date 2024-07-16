@@ -30,7 +30,7 @@
          */
         public function getOrders(string $from_date = null):?array
         {
-            $from = $from_date ?? Carbon::now()->subMinutes(5)->format('d-m-Y');
+            $from = $from_date ?? Carbon::now()->subMinutes(10)->format('d-m-Y');
             $client = new Client();
             $headers = [
                 'Authorization' => $this->token,

@@ -42,7 +42,7 @@
             $headers = [
                 'Authorization' => $this->token
             ];
-            $from = $date_from ?? Carbon::now()->subMinutes(5)->toDateTimeLocalString();
+            $from = $date_from ?? Carbon::now()->subMinutes(10)->toDateTimeLocalString();
             $request = new Request('GET', "{$this->statistics_endpoint}/api/v1/supplier/orders?dateFrom={$from}", $headers);
             $response = $client->sendAsync($request)->wait();
 
@@ -300,23 +300,23 @@
 
         public function syncFbsStocks():void
         {
-            DB::table('products')
+            DB::table('code_compares')
                 ->orderBy('id')
-                ->chunk(500, function ($products) {
-                    $skus = $products
-                        ->where('sku', '!=', '0')
-                        ->where('sku', '!=', null)
-                        ->pluck('sku')
+                ->chunk(500, function ($codes) {
+                    $wb_skus = $codes
+                        ->where('wb_sku', '!=', '0')
+                        ->where('wb_sku', '!=', null)
+                        ->pluck('wb_sku')
                         ->toArray();
 
-                    if (empty($skus)) return;
+                    if (empty($wb_skus)) return;
 
                     $client = new Client();
                     $headers = [
                         'Authorization' => $this->token,
                         'Content-Type' => 'application/json'
                     ];
-                    $body = json_encode(['skus' => $skus]);
+                    $body = json_encode(['skus' => $wb_skus]);
                     $request = new Request('POST', "{$this->suppliers_endpoint}/api/v3/stocks/162167", $headers, $body);
                     $response = $client->sendAsync($request)->wait();
 

@@ -14,14 +14,14 @@ use App\Models\ProductStock;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
-class ExportStocksFromMps extends Command
+class ExportStocksToMps extends Command
 {
     /**
      * The name and signature of the console command.
      *
      * @var string
      */
-    protected $signature = 'app:export-stocks-from-mps';
+    protected $signature = 'app:export-stocks-to-mps';
 
     /**
      * The console command description.
