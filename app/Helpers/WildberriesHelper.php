@@ -324,39 +324,42 @@
                         $stocks = json_decode($response->getBody()->getContents())?->stocks;
                         if ($stocks) {
                             foreach ($stocks as $stock) {
-                                $product = Product::where('sku', $stock->sku)->first();
-                                if ($product) {
-                                    $product_stocks = ProductStock::where('product_id', $product->id)->firstOrNew();
+                                $code_compare = CodeCompare::where('wb_sku', $stock->sku)->first();
+                                if (is_null($code_compare)) continue;
 
-                                    if ($product_stocks->wb_fbs != $stock->amount) {
-                                        $current_stock = $product_stocks->wb_fbs ?? 0;
+                                $product = Product::find($code_compare->product_id);
+                                if (is_null($product)) continue;
 
-                                        if ($current_stock != $stock->amount) {
-                                            ProductChange::create([
-                                                'source' => 'WildBerries',
-                                                'product_id' => $product->id,
-                                                'description' => 'FBS склад',
-                                                'context' => "{$current_stock} ➞ {$stock->amount}",
-                                            ]);
-                                        }
+                                $product_stocks = ProductStock::where('product_id', $product->id)->firstOrNew();
 
-                                        $updated_product_stock = $product->count - ($current_stock - $stock->amount);
+                                if ($product_stocks->wb_fbs != $stock->amount) {
+                                    $current_stock = $product_stocks->wb_fbs ?? 0;
 
+                                    if ($current_stock != $stock->amount) {
                                         ProductChange::create([
-                                            'source' => 'CRM',
+                                            'source' => 'WildBerries',
                                             'product_id' => $product->id,
-                                            'description' => 'Остаток',
-                                            'context' => "{$product->count} ➞ {$updated_product_stock}",
+                                            'description' => 'FBS склад',
+                                            'context' => "{$current_stock} ➞ {$stock->amount}",
                                         ]);
-
-                                        $product->fill(['count' => $updated_product_stock])->save();
                                     }
 
-                                    $product_stocks->fill([
-                                        'wb_fbs' => $stock->amount,
-                                        'product_id' => $product->id
-                                    ])->save();
+                                    $updated_product_stock = $product->count - ($current_stock - $stock->amount);
+
+                                    ProductChange::create([
+                                        'source' => 'CRM',
+                                        'product_id' => $product->id,
+                                        'description' => 'Остаток',
+                                        'context' => "{$product->count} ➞ {$updated_product_stock}",
+                                    ]);
+
+                                    $product->fill(['count' => $updated_product_stock])->save();
                                 }
+
+                                $product_stocks->fill([
+                                    'wb_fbs' => $stock->amount,
+                                    'product_id' => $product->id
+                                ])->save();
                             }
                         }
                     }

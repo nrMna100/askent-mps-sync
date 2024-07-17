@@ -13,7 +13,7 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule): void
     {
         $schedule->command('app:get-orders')->everyFiveMinutes();
-//        $schedule->command('app:import-stocks-from-mps')->everyFiveMinutes();
+        $schedule->command('app:import-stocks-from-mps')->everyFiveMinutes();
 //        $schedule->command('app:export-stocks-to-mps')->everyFiveMinutes();
     }
 
