@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Orchid\Filters\Product\ProductCode;
+namespace App\Orchid\Filters\Product\Common;
 
+use App\Models\Product;
 use Illuminate\Database\Eloquent\Builder;
 use Orchid\Filters\Filter;
-use Orchid\Screen\Field;
 use Orchid\Screen\Fields\Input;
 
 class ProductBarcodeFilter extends Filter
@@ -16,17 +16,17 @@ class ProductBarcodeFilter extends Filter
      */
     public function name(): string
     {
-        return 'Артикул';
+        return 'Штрихкод';
     }
 
     /**
      * The array of matched parameters.
      *
-     * @return array|null
+     * @return array
      */
-    public function parameters(): ?array
+    public function parameters(): array
     {
-        return ['product_barcode'];
+        return ['barcode'];
     }
 
     /**
@@ -38,25 +38,27 @@ class ProductBarcodeFilter extends Filter
      */
     public function run(Builder $builder): Builder
     {
-        return $builder->where('product_barcode', 'LIKE', "%".$this->request->get('product_barcode')."%");
+        $product_id = Product::where('barcode', $this->request->get('barcode'))->first()?->id;
+        return $builder->where('id', $product_id);
     }
 
     /**
      * Get the display fields.
-     *
-     * @return Field[]
      */
-    public function display(): iterable
+    public function display(): array
     {
         return [
-            Input::make('product_barcode')
-                ->value($this->request->get('product_barcode'))
-                ->title($this->name()),
+            Input::make('barcode')
+                ->value($this->request->get('barcode'))
+                ->title('Штрихкод'),
         ];
     }
 
+    /**
+     * Value to be displayed
+     */
     public function value(): string
     {
-        return $this->name().': '.$this->request->get('product_barcode');
+        return $this->name().': '.$this->request->get('barcode');
     }
 }

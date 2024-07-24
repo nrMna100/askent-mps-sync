@@ -3,6 +3,8 @@
 	namespace App\Helpers;
 
     use App\Models\Order;
+    use App\Models\Product;
+    use App\Models\ProductCode;
     use Carbon\Carbon;
     use GuzzleHttp\Client;
     use GuzzleHttp\Psr7\Request;
@@ -51,7 +53,7 @@
          * @param array $skus
          * @return array|null
          */
-        public function getProducts(array $skus):?array
+        public function getProductReports(array $skus):?array
         {
             $client = new Client();
             $headers = [
@@ -66,6 +68,49 @@
 
             if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
                 return json_decode($response->getBody()->getContents())?->result?->shopSkus;
+            }
+
+            return null;
+        }
+
+        public function getProducts(int $limit, ?string $page_token = null):?object
+        {
+            /* https://yandex.ru/dev/market/partner-api/doc/ru/reference/business-assortment/getOfferMappings */
+            /* Из документации: Лимит: 600 запросов в минуту, не более 200 товаров в одном запросе */
+            $client = new Client();
+            $headers = [
+                'Authorization' => $this->token,
+                'Content-Type' => 'application/json'
+            ];
+
+            $request = new Request('POST', "{$this->endpoint}/businesses/{$this->business_id}/offer-mappings?limit={$limit}&page_token={$page_token}", $headers);
+            $response = $client->sendAsync($request)->wait();
+
+            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
+                return json_decode($response->getBody()->getContents());
+            }
+
+            return null;
+        }
+        public function getProduct(string $offerId):?object
+        {
+            $client = new Client();
+            $headers = [
+                'Authorization' => $this->token,
+                'Content-Type' => 'application/json'
+            ];
+
+            $body = json_encode([
+                'offerIds' => [
+                    $offerId
+                ]
+            ]);
+
+            $request = new Request('POST', "{$this->endpoint}/businesses/{$this->business_id}/offer-mappings", $headers, $body);
+            $response = $client->sendAsync($request)->wait();
+
+            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
+                return json_decode($response->getBody()->getContents());
             }
 
             return null;
@@ -95,6 +140,11 @@
             }
 
             return null;
+        }
+
+        public function productExists(ProductCode $productCode):bool
+        {
+            return $productCode->yandex_barcode && $productCode->yandex_sku;
         }
 
         /**
@@ -148,6 +198,44 @@
             }
 
             return false;
+        }
+
+        public function importCodesFromMps(?array $product_code_ids):void
+        {
+            $page_token = null;
+            do {
+                $apiData = $this->getProducts(200, $page_token);
+
+                if (is_null($apiData)) break;
+
+                $page_token = property_exists($apiData->result->paging, 'nextPageToken') ? $apiData->result->paging->nextPageToken : null;
+
+                foreach ($apiData->result->offerMappings as $apiCard) {
+                    if ($product_code_ids) {
+                        foreach ($product_code_ids as $product_code_id) {
+                            $product = Product::where('id', $product_code_id)->where('barcode', $apiCard->offer->barcodes[0] ?? null)->first();
+
+                            if (is_null($product)) continue;
+
+                            $product->codes()->fill([
+                                'yandex_article' => property_exists($apiCard->offer, 'vendorCode') ? $apiCard->offer->vendorCode : null,
+                                'yandex_barcode' => $apiCard->offer->barcodes[0] ?? null,
+                                'yandex_sku' => $apiCard->offer->offerId,
+                            ])->save();
+                        }
+                    } else {
+                        $product = Product::where('barcode', $apiCard->offer->barcodes[0] ?? null)->first();
+
+                        if (is_null($product)) continue;
+
+                        $product->codes()->fill([
+                            'yandex_article' => property_exists($apiCard->offer, 'vendorCode') ? $apiCard->offer->vendorCode : null,
+                            'yandex_barcode' => $apiCard->offer->barcodes[0] ?? null,
+                            'yandex_sku' => $apiCard->offer->offerId,
+                        ])->save();
+                    }
+                }
+            } while (!is_null($page_token));
         }
 
         /**

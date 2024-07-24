@@ -2,12 +2,11 @@
 
 namespace App\Orchid\Screens\Order;
 
-use App\Models\CodeCompare;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\ProductCode;
 use Illuminate\Support\Carbon;
 use Orchid\Screen\Action;
-use Orchid\Screen\Components\Cells\Currency;
 use Orchid\Screen\Fields\Input;
 use Orchid\Screen\Screen;
 use Orchid\Screen\TD;
@@ -37,9 +36,9 @@ class OrderInfoScreen extends Screen
         }
         if ($order?->source) {
             $product_code = match($order->source) {
-                'Ozon' => CodeCompare::where('ozon_sku', $order->product_sku)->first()?->product_barcode,
-                'WildBerries' => CodeCompare::where('wb_barcode', $order->product_barcode)->first()?->product_barcode,
-                'Яндекс.Маркет' => CodeCompare::where('yandex_barcode', $order->product_barcode)->first()?->product_barcode,
+                'Ozon' => ProductCode::where('ozon_article', $order->product_barcode)->first()?->product()->article,
+                'WildBerries' => ProductCode::where('wb_article', $order->product_barcode)->first()?->product()->article,
+                'Яндекс.Маркет' => ProductCode::where('yandex_article', $order->product_barcode)->orWhere('yandex_sku', $order->product_barcode)->first()?->product()->article,
             };
         }
 
@@ -47,7 +46,7 @@ class OrderInfoScreen extends Screen
             'order_id'  => $order_id,
             'order'     => $order,
             'state'     => $state ?? null,
-            'products'   => isset($product_code) && $product_code ? Product::where('barcode', $product_code)->get() : null
+            'products'   => isset($product_code) && $product_code ? Product::where('article', $product_code)->get() : null
         ];
     }
 
@@ -104,17 +103,17 @@ class OrderInfoScreen extends Screen
                                 ->render(function ($product) {
                                     if ($product->image && $product->image !== 'NULL') {
                                         return "<a href='{$product->image}' target='_blank'>
-                                      <img src='{$product->image}' height='40' alt='{$product->barcode}'>
+                                      <img src='{$product->image}' height='40' alt='{$product->article}'>
                                     </a>";
                                     }
 
                                     return null;
                                 })
                                 ->width(80),
-                            TD::make('barcode', 'Артикул')
+                            TD::make('article', 'Артикул')
                                 ->render(function ($product) {
-                                    $product_codes = "<span class='mb-0 text-capitalize'>{$product->barcode}";
-                                    if ($product->sku) $product_codes .= "<span class='text-muted d-block'>{$product->sku}</span>";
+                                    $product_codes = "<span class='mb-0 text-capitalize'>{$product->article}";
+                                    if ($product->barcode) $product_codes .= "<span class='text-muted d-block'>{$product->barcode}</span>";
                                     $product_codes .= "</span>";
 
                                     return $product_codes;

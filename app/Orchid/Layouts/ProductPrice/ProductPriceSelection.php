@@ -2,8 +2,8 @@
 
 namespace App\Orchid\Layouts\ProductPrice;
 
-use App\Orchid\Filters\Product\ProductCode\ProductSkuFilter;
-use App\Orchid\Filters\Product\ProductPrice\ProductBarcodeFilter;
+use App\Orchid\Filters\Product\Common\ProductArticleFilter;
+use App\Orchid\Filters\Product\Common\ProductBarcodeFilter;
 use Orchid\Filters\Filter;
 use Orchid\Screen\Layouts\Selection;
 
@@ -15,8 +15,8 @@ class ProductPriceSelection extends Selection
     public function filters(): iterable
     {
         return [
+            ProductArticleFilter::class,
             ProductBarcodeFilter::class,
-            ProductSkuFilter::class,
         ];
     }
 }

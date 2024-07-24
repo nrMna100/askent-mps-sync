@@ -1,13 +1,13 @@
 <?php
 
-	namespace App\Orchid\Filters\Product;
+	namespace App\Orchid\Filters\Product\ProductCode;
 
-	use App\Models\CodeCompare;
     use Illuminate\Database\Eloquent\Builder;
     use Orchid\Filters\Filter;
+    use Orchid\Screen\Field;
     use Orchid\Screen\Fields\Input;
 
-    class OzonSkuFilter extends Filter
+    class WbArticleFilter extends Filter
 	{
         /**
          * The displayable name of the filter.
@@ -16,17 +16,17 @@
          */
         public function name(): string
         {
-            return 'Ozon sku';
+            return 'Артикул WB';
         }
 
         /**
          * The array of matched parameters.
          *
-         * @return array
+         * @return array|null
          */
-        public function parameters(): array
+        public function parameters(): ?array
         {
-            return ['ozon_sku'];
+            return ['wb_article'];
         }
 
         /**
@@ -38,27 +38,25 @@
          */
         public function run(Builder $builder): Builder
         {
-            $product_id = CodeCompare::where('ozon_sku', $this->request->get('ozon_sku'))->first()?->product_id;
-            return $builder->where('id', $product_id);
+            return $builder->where('wb_article', 'LIKE', "%".$this->request->get('wb_article')."%");
         }
 
         /**
          * Get the display fields.
+         *
+         * @return Field[]
          */
-        public function display(): array
+        public function display(): iterable
         {
             return [
-                Input::make('ozon_sku')
-                    ->value($this->request->get('ozon_sku'))
-                    ->title('Ozon sku'),
+                Input::make('wb_article')
+                    ->value($this->request->get('wb_article'))
+                    ->title($this->name()),
             ];
         }
 
-        /**
-         * Value to be displayed
-         */
         public function value(): string
         {
-            return $this->name().': '.$this->request->get('ozon_sku');
+            return $this->name().': '.$this->request->get('wb_article');
         }
 	}

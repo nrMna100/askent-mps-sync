@@ -4,8 +4,8 @@ namespace App\Orchid\Screens\Product;
 
 use App\Helpers\CommonHelper;
 use App\Models\ProductPrice;
-use App\Orchid\Filters\Product\ProductCode\ProductSkuFilter;
-use App\Orchid\Filters\Product\ProductPrice\ProductBarcodeFilter;
+use App\Orchid\Filters\Product\Common\ProductArticleFilter;
+use App\Orchid\Filters\Product\Common\ProductBarcodeFilter;
 use App\Orchid\Layouts\ProductPrice\ProductPriceSelection;
 use Orchid\Screen\Action;
 use Orchid\Screen\Screen;
@@ -24,8 +24,8 @@ class PriceCompareListScreen extends Screen
     {
         return [
             'prices' => ProductPrice::filters([
+                ProductArticleFilter::class,
                 ProductBarcodeFilter::class,
-                ProductSkuFilter::class,
             ])->paginate(),
         ];
     }
@@ -62,8 +62,8 @@ class PriceCompareListScreen extends Screen
             Layout::table('prices', [
                 TD::make('product', 'Товар')
                     ->render(function ($price) {
-                        $product = "<span class='mb-0 text-capitalize'>{$price->product()?->barcode}";
-                        if ($price->product()?->sku) $product .= "<span class='text-muted d-block'>{$price->product()?->sku}</span>";
+                        $product = "<span class='mb-0 text-capitalize'>{$price->product()?->article}";
+                        if ($price->product()?->barcode) $product .= "<span class='text-muted d-block'>{$price->product()?->barcode}</span>";
                         $product .= "</span>";
 
                         return $product;

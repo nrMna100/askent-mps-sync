@@ -7,10 +7,10 @@ use App\Helpers\OzonHelper;
 use App\Helpers\TelegramHelper;
 use App\Helpers\WildberriesHelper;
 use App\Helpers\YandexMarketHelper;
-use App\Models\CodeCompare;
 use App\Models\OrderSource;
 use App\Models\Product;
 use App\Models\ProductChange;
+use App\Models\ProductCode;
 use App\Models\ProductPrice;
 use App\Models\ProductStock;
 use Illuminate\Console\Command;
@@ -31,7 +31,7 @@ class ImportStocksFromMps extends Command
      *
      * @var string
      */
-    protected $description = 'Command description';
+    protected $description = 'Импорт остатков товаров с МП';
 
     /**
      * Execute the console command.
@@ -44,17 +44,18 @@ class ImportStocksFromMps extends Command
             if ($source->name === 'WildBerries') {
                 try {
                     $helper = new WildberriesHelper($source->token);
-                    $products = $helper->getProducts();
-                    foreach ($products as $product) {
-                        $old_price = $product->sizes[0]->price;
-                        $price = $product->sizes[0]->discountedPrice;
+                    $apiProducts = $helper->getProducts();
+                    foreach ($apiProducts as $apiProduct) {
+                        $product_code_id = ProductCode::where('wb_id', $apiProduct->nmID)->first()?->product_id;
 
-                        $product_id = CodeCompare::where('wb_id', $product->nmID)->first()?->product_id;
-                        if ($product_id) {
-                            $prices = ProductPrice::where('product_id', $product_id)->firstOrNew();
+                        if ($product_code_id && Product::find($product_code_id)?->mp_available) {
+                            $old_price = $apiProduct->sizes[0]->price;
+                            $price = $apiProduct->sizes[0]->discountedPrice;
+
+                            $prices = ProductPrice::where('product_id', $product_code_id)->firstOrNew();
                             $prices
                                 ->fill([
-                                    'product_id' => $product_id,
+                                    'product_id' => $product_code_id,
                                     'wb_price' => $price,
                                     'wb_discount' => round(($old_price - $price) * 100 / $old_price),
                                     'wb_old_price' => $old_price
@@ -81,29 +82,31 @@ class ImportStocksFromMps extends Command
                         $old_price = $apiProduct->price;
                         $price = strlen($apiProduct->marketing_price) ? $apiProduct->marketing_price : $apiProduct->old_price;
 
-                        $code = CodeCompare::where('ozon_barcode', $apiProduct->offer_id)->first();
-                        if ($code?->product_id) {
-                            $code->fill([
-                                'ozon_sku' => $apiProduct->sku,
-                                'ozon_id' => $apiProduct->id
-                            ])->save();
-                            $prices = ProductPrice::where('product_id', $code->product_id)->firstOrNew();
+                        $product_code = ProductCode::where('ozon_article', $apiProduct->offer_id)->first();
+                        if (!$product_code) continue;
+
+                        $product = Product::find($product_code->product_id);
+
+                        if (!$product->mp_available) continue;
+
+                        if (!is_null($product_code)) {
+                            $prices = ProductPrice::where('product_id', $product_code->product_id)->firstOrNew();
                             $prices
                                 ->fill([
-                                    'product_id' => $code->product_id,
+                                    'product_id' => $product_code->product_id,
                                     'ozon_price' => $price,
                                     'ozon_discount' => round(($old_price - $price) * 100 / $old_price),
                                     'ozon_old_price' => $old_price
                                 ])
                                 ->save();
-                            $stocks = ProductStock::where('product_id', $code->product_id)->first();
+                            $stocks = ProductStock::where('product_id', $product_code->product_id)->first();
                             if ($stocks) {
                                 $current_stock = $stocks->ozon_fbs ?? 0;
 
                                 if ($stocks->ozon_fbs_reserved !== $apiProduct->stocks->reserved) {
                                     ProductChange::create([
                                         'source' => 'Ozon',
-                                        'product_id' => $code->product_id,
+                                        'product_id' => $product_code->product_id,
                                         'description' => 'FBS Резерв',
                                         'context' => "{$stocks->ozon_fbs_reserved} ➞ {$apiProduct->stocks->reserved}",
                                     ]);
@@ -114,11 +117,11 @@ class ImportStocksFromMps extends Command
                                 $current_stock_minus_reserved = $apiProduct->stocks->present - $stocks->ozon_fbs_reserved;
 
                                 if ($current_stock !== $current_stock_minus_reserved) {
-                                    $product = Product::find($code->product_id);
+                                    $product = Product::find($product_code->product_id);
 
                                     ProductChange::create([
                                         'source' => 'Ozon',
-                                        'product_id' => $code->product_id,
+                                        'product_id' => $product_code->product_id,
                                         'description' => 'FBS склад',
                                         'context' => "{$current_stock} ➞ {$current_stock_minus_reserved}",
                                     ]);
@@ -127,7 +130,7 @@ class ImportStocksFromMps extends Command
 
                                     ProductChange::create([
                                         'source' => 'CRM',
-                                        'product_id' => $code->product_id,
+                                        'product_id' => $product_code->product_id,
                                         'description' => 'Остаток',
                                         'context' => "{$product->count} ➞ {$updated_product_stock}",
                                     ]);
@@ -150,22 +153,21 @@ class ImportStocksFromMps extends Command
                 try {
                     $helper = new YandexMarketHelper($source->token, $source->login);
 
-                    DB::table('code_compares')->orderBy('id')
+                    DB::table('product_codes')->orderBy('id')
                         ->chunk(500, function ($ya_products) use ($helper) {
                             $skus = $ya_products
-                                ->where('yandex_sku', '!=', '0')
                                 ->where('yandex_sku', '!=', null)
                                 ->pluck('yandex_sku')
                                 ->toArray();
-                            $ya_products = $helper->getProducts($skus);
+                            $ya_products = $helper->getProductReports($skus);
 
                             if ($ya_products) {
                                 foreach ($ya_products as $ya_product) {
 
                                     if (isset($ya_product->shopSku)) {
-                                        $product = CodeCompare::where('yandex_sku', $ya_product->shopSku)->first()?->product;
+                                        $product = ProductCode::where('yandex_sku', $ya_product->shopSku)->first()?->product();
 
-                                        if ($product) {
+                                        if ($product && $product->mp_available) {
                                             $prices = ProductPrice::where('product_id', $product->id)->first();
                                             if ($prices && isset($ya_product->price)) {
                                                 $prices->ya_market_price = $ya_product->price;

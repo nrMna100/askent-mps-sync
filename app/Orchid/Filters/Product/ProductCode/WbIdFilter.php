@@ -1,12 +1,13 @@
 <?php
 
-	namespace App\Orchid\Filters\Product;
+	namespace App\Orchid\Filters\Product\ProductCode;
 
-	use Illuminate\Database\Eloquent\Builder;
+    use Illuminate\Database\Eloquent\Builder;
     use Orchid\Filters\Filter;
+    use Orchid\Screen\Field;
     use Orchid\Screen\Fields\Input;
 
-    class ProductSkuFilter extends Filter
+    class WbIdFilter extends Filter
 	{
         /**
          * The displayable name of the filter.
@@ -15,17 +16,17 @@
          */
         public function name(): string
         {
-            return 'Sku';
+            return 'ID WB';
         }
 
         /**
          * The array of matched parameters.
          *
-         * @return array
+         * @return array|null
          */
-        public function parameters(): array
+        public function parameters(): ?array
         {
-            return ['sku'];
+            return ['wb_id'];
         }
 
         /**
@@ -37,26 +38,25 @@
          */
         public function run(Builder $builder): Builder
         {
-            return $builder->where('sku', $this->request->get('sku'));
+            return $builder->where('wb_id', 'LIKE', "%".$this->request->get('wb_id')."%");
         }
 
         /**
          * Get the display fields.
+         *
+         * @return Field[]
          */
-        public function display(): array
+        public function display(): iterable
         {
             return [
-                Input::make('sku')
-                    ->value($this->request->get('sku'))
-                    ->title('Sku'),
+                Input::make('wb_id')
+                    ->value($this->request->get('wb_id'))
+                    ->title($this->name()),
             ];
         }
 
-        /**
-         * Value to be displayed
-         */
         public function value(): string
         {
-            return $this->name().': '.$this->request->get('sku');
+            return $this->name().': '.$this->request->get('wb_id');
         }
 	}

@@ -4,6 +4,7 @@
 
     use Illuminate\Database\Eloquent\Builder;
     use Orchid\Filters\Filter;
+    use Orchid\Screen\Field;
     use Orchid\Screen\Fields\Input;
 
     class ProductBarcodeFilter extends Filter
@@ -15,15 +16,15 @@
          */
         public function name(): string
         {
-            return 'Артикул';
+            return 'Штрихкод';
         }
 
         /**
          * The array of matched parameters.
          *
-         * @return array
+         * @return array|null
          */
-        public function parameters(): array
+        public function parameters(): ?array
         {
             return ['barcode'];
         }
@@ -37,13 +38,15 @@
          */
         public function run(Builder $builder): Builder
         {
-            return $builder->where('barcode', 'LIKE', "%{$this->request->get('barcode')}%");
+            return $builder->where('barcode', 'LIKE', "%".$this->request->get('barcode')."%");
         }
 
         /**
          * Get the display fields.
+         *
+         * @return Field[]
          */
-        public function display(): array
+        public function display(): iterable
         {
             return [
                 Input::make('barcode')
@@ -52,9 +55,6 @@
             ];
         }
 
-        /**
-         * Value to be displayed
-         */
         public function value(): string
         {
             return $this->name().': '.$this->request->get('barcode');

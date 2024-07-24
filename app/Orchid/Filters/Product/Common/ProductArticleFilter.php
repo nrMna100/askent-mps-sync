@@ -1,13 +1,13 @@
 <?php
 
-namespace App\Orchid\Filters\Product\ProductPrice;
+namespace App\Orchid\Filters\Product\Common;
 
 use App\Models\Product;
 use Illuminate\Database\Eloquent\Builder;
 use Orchid\Filters\Filter;
 use Orchid\Screen\Fields\Input;
 
-class ProductBarcodeFilter extends Filter
+class ProductArticleFilter extends Filter
 {
     /**
      * The displayable name of the filter.
@@ -26,7 +26,7 @@ class ProductBarcodeFilter extends Filter
      */
     public function parameters(): array
     {
-        return ['barcode'];
+        return ['article'];
     }
 
     /**
@@ -38,7 +38,7 @@ class ProductBarcodeFilter extends Filter
      */
     public function run(Builder $builder): Builder
     {
-        $product_id = Product::where('barcode', 'LIKE', "%".$this->request->get('barcode')."%")->first()?->id;
+        $product_id = Product::where('article', 'LIKE', "%".$this->request->get('article')."%")->first()?->id;
         return $builder->where('product_id', $product_id);
     }
 
@@ -48,8 +48,8 @@ class ProductBarcodeFilter extends Filter
     public function display(): array
     {
         return [
-            Input::make('barcode')
-                ->value($this->request->get('barcode'))
+            Input::make('article')
+                ->value($this->request->get('article'))
                 ->title('Артикул'),
         ];
     }
@@ -59,6 +59,6 @@ class ProductBarcodeFilter extends Filter
      */
     public function value(): string
     {
-        return $this->name().': '.$this->request->get('barcode');
+        return $this->name().': '.$this->request->get('article');
     }
 }

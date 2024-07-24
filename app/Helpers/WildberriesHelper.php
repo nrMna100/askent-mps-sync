@@ -2,10 +2,10 @@
 
 	namespace App\Helpers;
 
-    use App\Models\CodeCompare;
     use App\Models\Order;
     use App\Models\Product;
     use App\Models\ProductChange;
+    use App\Models\ProductCode;
     use App\Models\ProductStock;
     use Carbon\Carbon;
     use GuzzleHttp\Client;
@@ -85,7 +85,7 @@
          * @param string $wb_barcode
          * @return object|null
          */
-        public function getProductInfo(string $wb_barcode):?object {
+        public function getNomenclature(string $wb_barcode):?object {
             $client = new Client();
             $headers = [
                 'Authorization' => $this->token
@@ -108,6 +108,37 @@
             if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
                 return json_decode($response->getBody()->getContents())?->cards[0];
             }
+
+            return null;
+        }
+
+        public function getNomenclatures(int $limit, ?string $updatedAt = null, ?int $nmID = null):?object {
+            /* Из документации: Чтобы получить полный список номенклатур, если их больше 100, необходимо воспользоваться пагинацией. */
+            /* https://openapi.wildberries.ru/content/api/ru/#tag/Prosmotr/paths/~1content~1v2~1get~1cards~1list/post */
+            $client = new Client();
+
+            $headers = [
+                'Authorization' => $this->token
+            ];
+
+            $body = json_encode([
+                'settings' => [
+                    'cursor' => [
+                        'limit' => $limit,
+                        'updatedAt' => $updatedAt,
+                        'nmID' => $nmID
+                    ],
+                    'filter' => [
+                        'withPhoto' => -1
+                    ]
+                ]
+            ]);
+
+            $request = new Request('POST', "{$this->suppliers_endpoint}/content/v2/get/cards/list", $headers, $body);
+            $response = $client->sendAsync($request)->wait();
+
+            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299)
+                return json_decode($response->getBody()->getContents());
 
             return null;
         }
@@ -183,11 +214,11 @@
         /**
          * Update product count in warehouse
          *
-         * @param string $sku
+         * @param string $barcode
          * @param int $count
          * @return bool
          */
-        public function setCount(string $sku, int $count):bool
+        public function setCount(string $barcode, int $count):bool
         {
             $client = new Client();
             $headers = [
@@ -197,7 +228,7 @@
             $body = json_encode([
                 'stocks' => [
                     [
-                        'sku'    => $sku,
+                        'sku'    => $barcode,
                         'amount' => $count
                     ]
                 ]
@@ -247,6 +278,55 @@
             return false;
         }
 
+        public function productExists(ProductCode $productCode):bool
+        {
+            return $productCode->wb_barcode && $productCode->wb_id;
+        }
+
+        public function importCodesFromMps(?array $product_code_ids):void
+        {
+            $limit = 100;
+            $total = $limit;
+            $updatedAt = null;
+            $nmID = null;
+
+            while ($limit <= $total) {
+                $apiData = $this->getNomenclatures($limit, $updatedAt, $nmID);
+
+                if (is_null($apiData)) break;
+
+                $total = $apiData->cursor->total;
+                $updatedAt = $apiData->cursor->updatedAt;
+                $nmID = $apiData->cursor->nmID;
+
+                foreach ($apiData->cards as $apiCard) {
+                    if ($product_code_ids) {
+                        foreach ($product_code_ids as $product_code_id) {
+                            $product = Product::where('id', $product_code_id)->where('barcode', $apiCard->sizes[0]->skus[0])->first();
+
+                            if (is_null($product)) continue;
+
+                            $product->codes()->fill([
+                                'wb_article' => $apiCard->vendorCode,
+                                'wb_barcode' => $apiCard->sizes[0]->skus[0],
+                                'wb_id' => $apiCard->nmID
+                            ])->save();
+                        }
+                    } else {
+                        $product = Product::where('barcode', $apiCard->sizes[0]->skus[0])->first();
+
+                        if (is_null($product)) continue;
+
+                        $product->codes()->fill([
+                            'wb_article' => $apiCard->vendorCode,
+                            'wb_barcode' => $apiCard->sizes[0]->skus[0],
+                            'wb_id' => $apiCard->nmID
+                        ])->save();
+                    }
+                }
+            }
+        }
+
         public function syncFboStocks():void
         {
             $client = new Client();
@@ -261,8 +341,10 @@
 
                 if ($stocks) {
                     foreach ($stocks as $stock) {
-                        $product_id = CodeCompare::where('wb_id', $stock->nmId)->first()?->product_id;
-                        if ($product_id) {
+                        $product_id = ProductCode::where('wb_id', $stock->nmId)->first()?->product_id;
+                        $product = Product::find($product_id);
+
+                        if ($product && $product->mp_available) {
                             $product_stocks = ProductStock::where('product_id', $product_id)->firstOrNew();
 
                             if (!isset($product_stocks->wb_fbo['lastChangeDate'])
@@ -300,23 +382,22 @@
 
         public function syncFbsStocks():void
         {
-            DB::table('code_compares')
+            DB::table('product_codes')
                 ->orderBy('id')
                 ->chunk(500, function ($codes) {
-                    $wb_skus = $codes
-                        ->where('wb_sku', '!=', '0')
-                        ->where('wb_sku', '!=', null)
-                        ->pluck('wb_sku')
+                    $wb_barcodes = $codes
+                        ->where('wb_barcode', '!=', null)
+                        ->pluck('wb_barcode')
                         ->toArray();
 
-                    if (empty($wb_skus)) return;
+                    if (empty($wb_barcodes)) return;
 
                     $client = new Client();
                     $headers = [
                         'Authorization' => $this->token,
-                        'Content-Type' => 'application/json'
+                        'Content-Type'  => 'application/json'
                     ];
-                    $body = json_encode(['skus' => $wb_skus]);
+                    $body = json_encode(['skus' => $wb_barcodes]);
                     $request = new Request('POST', "{$this->suppliers_endpoint}/api/v3/stocks/162167", $headers, $body);
                     $response = $client->sendAsync($request)->wait();
 
@@ -324,11 +405,12 @@
                         $stocks = json_decode($response->getBody()->getContents())?->stocks;
                         if ($stocks) {
                             foreach ($stocks as $stock) {
-                                $code_compare = CodeCompare::where('wb_sku', $stock->sku)->first();
-                                if (is_null($code_compare)) continue;
+                                $product_code = ProductCode::where('wb_barcode', $stock->sku)->first();
 
-                                $product = Product::find($code_compare->product_id);
-                                if (is_null($product)) continue;
+                                if (is_null($product_code)) continue;
+
+                                $product = Product::find($product_code->product_id);
+                                if (is_null($product) || !$product->mp_available) continue;
 
                                 $product_stocks = ProductStock::where('product_id', $product->id)->firstOrNew();
 

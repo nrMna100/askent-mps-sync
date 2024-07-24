@@ -2,12 +2,12 @@
 
 	namespace App\Orchid\Filters\Product;
 
-	use App\Models\CodeCompare;
     use Illuminate\Database\Eloquent\Builder;
     use Orchid\Filters\Filter;
+    use Orchid\Screen\Field;
     use Orchid\Screen\Fields\Input;
 
-    class YandexBarcodeFilter extends Filter
+    class ProductArticleFilter extends Filter
 	{
         /**
          * The displayable name of the filter.
@@ -16,17 +16,17 @@
          */
         public function name(): string
         {
-            return 'Yandex.Market артикул';
+            return 'Артикул 1C';
         }
 
         /**
          * The array of matched parameters.
          *
-         * @return array
+         * @return array|null
          */
-        public function parameters(): array
+        public function parameters(): ?array
         {
-            return ['yandex_barcode'];
+            return ['article'];
         }
 
         /**
@@ -38,27 +38,25 @@
          */
         public function run(Builder $builder): Builder
         {
-            $product_id = CodeCompare::where('yandex_barcode', $this->request->get('yandex_barcode'))->first()?->product_id;
-            return $builder->where('id', $product_id);
+            return $builder->where('article', 'LIKE', "%".$this->request->get('article')."%");
         }
 
         /**
          * Get the display fields.
+         *
+         * @return Field[]
          */
-        public function display(): array
+        public function display(): iterable
         {
             return [
-                Input::make('yandex_barcode')
-                    ->value($this->request->get('yandex_barcode'))
+                Input::make('article')
+                    ->value($this->request->get('article'))
                     ->title($this->name()),
             ];
         }
 
-        /**
-         * Value to be displayed
-         */
         public function value(): string
         {
-            return $this->name().': '.$this->request->get('yandex_barcode');
+            return $this->name().': '.$this->request->get('article');
         }
 	}

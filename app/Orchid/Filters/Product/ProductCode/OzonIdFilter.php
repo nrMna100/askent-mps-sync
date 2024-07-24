@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Orchid\Filters\Product;
+namespace App\Orchid\Filters\Product\ProductCode;
 
-use App\Models\CodeCompare;
 use Illuminate\Database\Eloquent\Builder;
 use Orchid\Filters\Filter;
+use Orchid\Screen\Field;
 use Orchid\Screen\Fields\Input;
 
 class OzonIdFilter extends Filter
@@ -16,15 +16,15 @@ class OzonIdFilter extends Filter
      */
     public function name(): string
     {
-        return 'Ozon id';
+        return 'ID OZON';
     }
 
     /**
      * The array of matched parameters.
      *
-     * @return array
+     * @return array|null
      */
-    public function parameters(): array
+    public function parameters(): ?array
     {
         return ['ozon_id'];
     }
@@ -38,25 +38,23 @@ class OzonIdFilter extends Filter
      */
     public function run(Builder $builder): Builder
     {
-        $product_id = CodeCompare::where('ozon_id', $this->request->get('ozon_id'))->first()?->product_id;
-        return $builder->where('id', $product_id);
+        return $builder->where('ozon_id', 'LIKE', "%".$this->request->get('ozon_id')."%");
     }
 
     /**
      * Get the display fields.
+     *
+     * @return Field[]
      */
-    public function display(): array
+    public function display(): iterable
     {
         return [
             Input::make('ozon_id')
                 ->value($this->request->get('ozon_id'))
-                ->title('Ozon id'),
+                ->title($this->name()),
         ];
     }
 
-    /**
-     * Value to be displayed
-     */
     public function value(): string
     {
         return $this->name().': '.$this->request->get('ozon_id');

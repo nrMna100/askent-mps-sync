@@ -2,16 +2,17 @@
 
 	namespace App\Orchid\Layouts\ProductCode;
 
-	use App\Orchid\Filters\Product\OzonBarcodeFilter;
-    use App\Orchid\Filters\Product\OzonIdFilter;
-    use App\Orchid\Filters\Product\OzonSkuFilter;
-    use App\Orchid\Filters\Product\ProductCode\ProductBarcodeFilter;
-    use App\Orchid\Filters\Product\ProductCode\ProductSkuFilter;
-    use App\Orchid\Filters\Product\WbBarcodeFilter;
-    use App\Orchid\Filters\Product\WbIdFilter;
-    use App\Orchid\Filters\Product\WbSkuFilter;
-    use App\Orchid\Filters\Product\YandexBarcodeFilter;
-    use App\Orchid\Filters\Product\YandexSkuFilter;
+    use App\Orchid\Filters\Product\ProductCode\OzonArticleFilter;
+    use App\Orchid\Filters\Product\Common\ProductArticleFilter;
+    use App\Orchid\Filters\Product\ProductCode\OzonBarcodeFilter;
+    use App\Orchid\Filters\Product\ProductCode\OzonIdFilter;
+    use App\Orchid\Filters\Product\Common\ProductBarcodeFilter;
+    use App\Orchid\Filters\Product\ProductCode\WbBarcodeFilter;
+    use App\Orchid\Filters\Product\ProductCode\WbIdFilter;
+    use App\Orchid\Filters\Product\ProductCode\YandexBarcodeFilter;
+    use App\Orchid\Filters\Product\ProductCode\YandexSkuFilter;
+    use App\Orchid\Filters\Product\WbArticleFilter;
+    use App\Orchid\Filters\Product\YandexArticleFilter;
     use Orchid\Screen\Layouts\Selection;
 
     class ProductCodeSelection extends Selection
@@ -19,16 +20,17 @@
         public function filters():iterable
         {
             return [
+                ProductArticleFilter::class,
                 ProductBarcodeFilter::class,
-                ProductSkuFilter::class,
+                WbArticleFilter::class,
                 WbBarcodeFilter::class,
-                WbSkuFilter::class,
                 WbIdFilter::class,
+                OzonArticleFilter::class,
                 OzonBarcodeFilter::class,
-                OzonSkuFilter::class,
                 OzonIdFilter::class,
+                YandexArticleFilter::class,
                 YandexBarcodeFilter::class,
-                YandexSkuFilter::class
+                YandexSkuFilter::class,
             ];
         }
 	}

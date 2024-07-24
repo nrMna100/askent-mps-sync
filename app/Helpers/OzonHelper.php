@@ -3,10 +3,11 @@
 	namespace App\Helpers;
 
 	use App\Models\Order;
+    use App\Models\Product;
+    use App\Models\ProductCode;
     use Carbon\Carbon;
     use GuzzleHttp\Client;
     use GuzzleHttp\Psr7\Request;
-    use http\Message\Body;
 
     class OzonHelper
 	{
@@ -100,6 +101,53 @@
             return null;
         }
 
+        public function productExists(ProductCode $productCode):bool
+        {
+            return $productCode->ozon_article && $productCode->ozon_id;
+        }
+
+        public function importCodesFromMps(?array $product_code_ids):void
+        {
+            $limit = 1000;
+            $total = $limit;
+            $lastId = null;
+
+            while ($limit <= $total) {
+                $apiData = $this->getProductAttributes($limit, $lastId);
+
+                if (is_null($apiData)) break;
+
+                $total = $apiData->total;
+                $lastId = $apiData->last_id;
+
+                foreach ($apiData->result as $apiCard) {
+                    if ($product_code_ids) {
+                        foreach ($product_code_ids as $product_code_id) {
+                            $product = Product::where('id', $product_code_id)->where('barcode', $apiCard->barcode)->first();
+
+                            if (is_null($product)) continue;
+
+                            $product->codes()->fill([
+                                'ozon_article' => $apiCard->offer_id,
+                                'ozon_barcode' => $apiCard->barcode,
+                                'ozon_id' => $apiCard->id,
+                            ])->save();
+                        }
+                    } else {
+                        $product = Product::where('barcode', $apiCard->barcode)->first();
+
+                        if (is_null($product)) continue;
+
+                        $product->codes()->fill([
+                            'ozon_article' => $apiCard->offer_id,
+                            'ozon_barcode' => $apiCard->barcode,
+                            'ozon_id' => $apiCard->id,
+                        ])->save();
+                    }
+                }
+            }
+        }
+
         /**
          * Get products info
          *
@@ -127,6 +175,60 @@
             return null;
         }
 
+        public function getProductAttributes(int $limit, ?string $lastId = null):?object
+        {
+            /* https://docs.ozon.ru/api/seller/#operation/ProductAPI_GetProductAttributesV3 */
+            /* Из документации: Количество значений на странице. Минимум — 1, максимум — 1000. */
+            $client = new Client();
+            $headers = [
+                'Client-Id' => $this->client_id,
+                'Api-Key' => $this->token
+            ];
+            $body= json_encode([
+                'filter' => [
+                    'visibility' => 'All'
+                ],
+                'limit' => $limit,
+                'last_id' => $lastId
+            ]);
+
+            $request = new Request('POST', "{$this->endpoint}/v3/products/info/attributes", $headers, $body);
+            $response = $client->sendAsync($request)->wait();
+
+            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
+                return json_decode($response->getBody()->getContents());
+            }
+
+            return null;
+        }
+
+        public function getProductAttribute(string $ozon_id):?object
+        {
+            $client = new Client();
+            $headers = [
+                'Client-Id' => $this->client_id,
+                'Api-Key' => $this->token
+            ];
+            $body= json_encode([
+                'filter' => [
+                    'product_id' => [
+                        $ozon_id
+                    ],
+                    'visibility' => 'All'
+                ],
+                'limit' => 1,
+            ]);
+
+            $request = new Request('POST', "{$this->endpoint}/v3/products/info/attributes", $headers, $body);
+            $response = $client->sendAsync($request)->wait();
+
+            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
+                return json_decode($response->getBody()->getContents());
+            }
+
+            return null;
+        }
+
         /**
          * Process order
          *
@@ -143,7 +245,6 @@
                     'external_created_at'   => Carbon::parse($order->in_process_at),
                     'total'                 => $order->products[0]?->price,
                     'product_barcode'       => $order->products[0]?->offer_id,
-                    'product_sku'           => $order->products[0]?->sku,
                     'source'                => 'Ozon',
                     'payload'               => json_encode($order)
                 ]);

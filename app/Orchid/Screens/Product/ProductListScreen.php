@@ -8,20 +8,17 @@ use App\Helpers\CommonHelper;
 use App\Helpers\OzonHelper;
 use App\Helpers\WildberriesHelper;
 use App\Helpers\YandexMarketHelper;
-use App\Models\CodeCompare;
 use App\Models\OrderSource;
 use App\Models\Product;
+use App\Models\ProductCode;
 use App\Models\ProductPrice;
 use App\Models\ProductStock;
 use App\Orchid\Fields\LinkWithHTML;
-use App\Orchid\Filters\Product\OzonBarcodeFilter;
-use App\Orchid\Filters\Product\OzonSkuFilter;
+use App\Orchid\Filters\Product\OzonArticleFilter;
+use App\Orchid\Filters\Product\ProductArticleFilter;
 use App\Orchid\Filters\Product\ProductBarcodeFilter;
-use App\Orchid\Filters\Product\ProductSkuFilter;
-use App\Orchid\Filters\Product\WbBarcodeFilter;
-use App\Orchid\Filters\Product\WbSkuFilter;
-use App\Orchid\Filters\Product\YandexBarcodeFilter;
-use App\Orchid\Filters\Product\YandexSkuFilter;
+use App\Orchid\Filters\Product\WbArticleFilter;
+use App\Orchid\Filters\Product\YandexArticleFilter;
 use App\Orchid\Layouts\Product\ProductSelection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -55,16 +52,13 @@ class ProductListScreen extends Screen
     {
         return [
             'products' => Product::filters([
+                ProductArticleFilter::class,
                 ProductBarcodeFilter::class,
-                ProductSkuFilter::class,
-                WbBarcodeFilter::class,
-                WbSkuFilter::class,
-                OzonBarcodeFilter::class,
-                OzonSkuFilter::class,
-                YandexBarcodeFilter::class,
-                YandexSkuFilter::class
+                WbArticleFilter::class,
+                OzonArticleFilter::class,
+                YandexArticleFilter::class,
             ])
-                ->defaultSort('barcode')
+                ->defaultSort('article')
                 ->paginate(20)
         ];
     }
@@ -87,7 +81,7 @@ class ProductListScreen extends Screen
         return [
             Link::make('Сопоставление кодов')
                 ->icon('arrow-left-right')
-                ->route('platform.products.code_compare'),
+                ->route('platform.products.product_codes'),
             Link::make('Сопоставление цен')
                 ->icon('arrow-left-right')
                 ->route('platform.products.price_compare'),
@@ -147,14 +141,19 @@ class ProductListScreen extends Screen
 								</thead>
 								<tbody>
 									<tr>
-										<td>barcode</td>
+										<td>article</td>
 										<td>Артикул (строка)</td>
+										<td>Нет</td>
+									</tr>
+                                    <tr>
+										<td>count</td>
+										<td>Количество (число)</td>
 										<td>Да</td>
 									</tr>
 									<tr>
-										<td>sku</td>
-										<td>Sku товара (строка)</td>
-										<td>Нет</td>
+										<td>barcode</td>
+										<td>Штрихкод (строка)</td>
+										<td>Да</td>
 									</tr>
 									<tr>
 										<td>brand_id</td>
@@ -177,11 +176,6 @@ class ProductListScreen extends Screen
 										<td>Нет</td>
 									</tr>
 									<tr>
-										<td>count</td>
-										<td>Количество (число)</td>
-										<td>Нет</td>
-									</tr>
-									<tr>
 										<td>price</td>
 										<td>Цена (число)</td>
 										<td>Нет</td>
@@ -198,47 +192,12 @@ class ProductListScreen extends Screen
 									</tr>
 									<tr>
 										<td>mp_available</td>
-										<td>Наличие (0, 1)</td>
+										<td>Доступность (0, 1)</td>
 										<td>Нет</td>
 									</tr>
 									<tr>
 										<td>image</td>
 										<td>Картинка (строка)</td>
-										<td>Нет</td>
-									</tr>
-									<tr>
-										<td>ozon_barcode</td>
-										<td>Артикул товара для Ozon</td>
-										<td>Нет</td>
-									</tr>
-									<tr>
-										<td>ozon_sku</td>
-										<td>Sku товара для Ozon</td>
-										<td>Нет</td>
-									</tr>
-									<tr>
-										<td>wb_barcode</td>
-										<td>Артикул товара для WildBerries</td>
-										<td>Нет</td>
-									</tr>
-									<tr>
-										<td>wb_sku</td>
-										<td>Sku товара для WildBerries</td>
-										<td>Нет</td>
-									</tr>
-									<tr>
-										<td>wb_id</td>
-										<td>Id товара для WildBerries</td>
-										<td>Нет</td>
-									</tr>
-									<tr>
-										<td>yandex_barcode</td>
-										<td>Артикул товара для Yandex.Market</td>
-										<td>Нет</td>
-									</tr>
-									<tr>
-										<td>yandex_sku</td>
-										<td>Sku товара для Yandex.Market</td>
 										<td>Нет</td>
 									</tr>
 								</tbody>
@@ -316,12 +275,6 @@ class ProductListScreen extends Screen
                 ->withoutCloseButton(),
             Layout::modal('StockManageModal', [
                 Layout::rows([
-                    Input::make('product.ozon_fbo')
-                        ->title('Ozon (FBO)')
-                        ->type('number')
-                        ->min(0)
-                        ->max(999999)
-                        ->step(1),
                     Input::make('product.ozon_fbs')
                         ->title('Ozon (FBS)')
                         ->type('number')
@@ -357,7 +310,7 @@ class ProductListScreen extends Screen
                 ->withoutCloseButton(),
             ProductSelection::class,
             Layout::table('products', [
-                TD::make('mp_available', 'Наличие')
+                TD::make('mp_available', 'Доступность')
                     ->usingComponent(Boolean::class)
                     ->width(100)
                     ->defaultHidden(),
@@ -365,7 +318,7 @@ class ProductListScreen extends Screen
                     ->render(function ($product) {
                         if ($product->image && $product->image !== 'NULL') {
                             return "<a href='{$product->image}' target='_blank'>
-                                      <img src='{$product->image}' height='40' alt='{$product->barcode}'>
+                                      <img src='{$product->image}' height='40' alt='{$product->article}'>
                                     </a>";
                         }
 
@@ -377,9 +330,9 @@ class ProductListScreen extends Screen
                         return '<span style="color:'.$product->brand()?->color.'" class="fw-bold">'.$product->brand()?->name.'</span>';
                     })
                     ->width(100),
-                TD::make('barcode', 'Артикул')->render(function ($product) {
-                    $product_codes = "<span class='mb-0 text-capitalize fw-bold'>{$product->barcode}";
-                    if ($product->sku) $product_codes .= "<span class='text-muted d-block'>{$product->sku}</span>";
+                TD::make('article', 'Артикул')->render(function ($product) {
+                    $product_codes = "<span class='mb-0 text-capitalize fw-bold'>{$product->article}";
+                    if ($product->barcode) $product_codes .= "<span class='text-muted d-block'>{$product->barcode}</span>";
                     $product_codes .= "</span>";
 
                     return LinkWithHTML::make($product_codes)
@@ -425,24 +378,31 @@ class ProductListScreen extends Screen
                     ->defaultHidden(),
                 TD::make('actions', 'Действия')
                     ->render(function ($product) {
+                        $list = [Button::make('Вкл/Выкл товар')
+                            ->icon('power')
+                            ->method('changeProductAvailability', ['id' => $product->id])
+                            ->rawClick()];
+
+                        if ($product->mp_available) {
+                            $list[] = ModalToggle::make('Управление ценами')
+                                ->icon('cash')
+                                ->modal('PriceManageModal')
+                                ->parameters([
+                                    'id' => $product->id
+                                ])
+                                ->method('managePrice');
+                            $list[] = ModalToggle::make('Управление остатками')
+                                ->icon('file-earmark-binary')
+                                ->modal('StockManageModal')
+                                ->parameters([
+                                    'id' => $product->id
+                                ])
+                                ->method('manageStock');
+                        }
+
                         return DropDown::make()
                             ->icon('three-dots-vertical')
-                            ->list([
-                                ModalToggle::make('Управление ценами')
-                                    ->icon('cash')
-                                    ->modal('PriceManageModal')
-                                    ->parameters([
-                                        'id' => $product->id
-                                    ])
-                                    ->method('managePrice'),
-                                ModalToggle::make('Управление остатками')
-                                    ->icon('file-earmark-binary')
-                                    ->modal('StockManageModal')
-                                    ->parameters([
-                                        'id' => $product->id
-                                    ])
-                                    ->method('manageStock'),
-                            ]);
+                            ->list($list);
                     })
                     ->width('100px')
                     ->align(TD::ALIGN_RIGHT),
@@ -485,7 +445,6 @@ class ProductListScreen extends Screen
         $stock = Product::find($id)->stocks();
         return [
             'product' => [
-                'ozon_fbo'          => (int)$stock?->ozon_fbo,
                 'ozon_fbs'          => (int)$stock?->ozon_fbs,
                 'wb_fbo'            => (int)$stock?->wb_fbo,
                 'wb_fbs'            => (int)$stock?->wb_fbs,
@@ -508,47 +467,33 @@ class ProductListScreen extends Screen
         if ($products) {
             $spreadsheet = new Spreadsheet();
             $sheet = $spreadsheet->getActiveSheet();
-            $sheet->setCellValue('A1', 'barcode');
-            $sheet->setCellValue('B1', 'brand_id');
-            $sheet->setCellValue('C1', 'category');
-            $sheet->setCellValue('D1', 'type');
-            $sheet->setCellValue('E1', 'gender');
-            $sheet->setCellValue('F1', 'count');
-            $sheet->setCellValue('G1', 'price');
-            $sheet->setCellValue('H1', 'min_price');
-            $sheet->setCellValue('I1', 'discount');
-            $sheet->setCellValue('J1', 'mp_available');
-            $sheet->setCellValue('K1', 'image');
-            $sheet->setCellValue('L1', 'ozon_barcode');
-            $sheet->setCellValue('M1', 'ozon_sku');
-            $sheet->setCellValue('N1', 'wb_barcode');
-            $sheet->setCellValue('O1', 'wb_sku');
-            $sheet->setCellValue('P1', 'wb_id');
-            $sheet->setCellValue('Q1', 'yandex_barcode');
-            $sheet->setCellValue('R1', 'yandex_sku');
-            $sheet->setCellValue('S1', 'sku');
+            $sheet->setCellValue('A1', 'article');
+            $sheet->setCellValue('B1', 'barcode');
+            $sheet->setCellValue('C1', 'count');
+            $sheet->setCellValue('D1', 'category');
+            $sheet->setCellValue('E1', 'type');
+            $sheet->setCellValue('F1', 'gender');
+            $sheet->setCellValue('G1', 'brand_id');
+            $sheet->setCellValue('H1', 'price');
+            $sheet->setCellValue('I1', 'min_price');
+            $sheet->setCellValue('J1', 'discount');
+            $sheet->setCellValue('K1', 'mp_available');
+            $sheet->setCellValue('L1', 'image');
 
             $row = 2;
             foreach ($products as $product) {
-                $sheet->setCellValue("A{$row}", $product->barcode);
-                $sheet->setCellValue("B{$row}", $product->brand_id);
-                $sheet->setCellValue("C{$row}", $product->category);
-                $sheet->setCellValue("D{$row}", $product->type);
-                $sheet->setCellValue("E{$row}", $product->gender);
-                $sheet->setCellValue("F{$row}", $product->count);
-                $sheet->setCellValue("G{$row}", $product->price);
-                $sheet->setCellValue("H{$row}", $product->min_price);
-                $sheet->setCellValue("I{$row}", $product->discount);
-                $sheet->setCellValue("J{$row}", $product->mp_available);
-                $sheet->setCellValue("K{$row}", $product->image);
-                $sheet->setCellValue("L{$row}", $product->code()?->ozon_barcode);
-                $sheet->setCellValue("M{$row}", $product->code()?->ozon_sku);
-                $sheet->setCellValue("N{$row}", $product->code()?->wb_barcode);
-                $sheet->setCellValue("O{$row}", $product->code()?->wb_sku);
-                $sheet->setCellValue("P{$row}", $product->code()?->wb_id);
-                $sheet->setCellValue("Q{$row}", $product->code()?->yandex_barcode);
-                $sheet->setCellValue("R{$row}", $product->code()?->yandex_sku);
-                $sheet->setCellValue("S{$row}", $product->sku);
+                $sheet->setCellValue("A{$row}", $product->article);
+                $sheet->setCellValue("B{$row}", $product->barcode);
+                $sheet->setCellValue("C{$row}", $product->count);
+                $sheet->setCellValue("D{$row}", $product->category);
+                $sheet->setCellValue("E{$row}", $product->type);
+                $sheet->setCellValue("F{$row}", $product->gender);
+                $sheet->setCellValue("G{$row}", $product->brand_id);
+                $sheet->setCellValue("H{$row}", $product->price);
+                $sheet->setCellValue("I{$row}", $product->min_price);
+                $sheet->setCellValue("J{$row}", $product->discount);
+                $sheet->setCellValue("K{$row}", $product->mp_available);
+                $sheet->setCellValue("L{$row}", $product->image);
 
                 $row++;
             }
@@ -580,14 +525,18 @@ class ProductListScreen extends Screen
             $headers    = array_shift($rows);
             $skipped    = 0;
             $processed  = 0;
+            $product_ids = [];
 
-            if (in_array('barcode', $headers) === false) {
-                Alert::error('В файле не найдена колонка с артикулом товара - "barcode"');
+            if (in_array('article', $headers) === false) {
+                Alert::error('В файле не найдена колонка с артикулом товара - "article"');
+            }
+            if (in_array('count', $headers) === false) {
+                Alert::error('В файле не найдена колонка с артикулом количество - "count"');
             }
             else {
                 $brand_id_index         = array_search('brand_id', $headers);
+                $article_index          = array_search('article', $headers);
                 $barcode_index          = array_search('barcode', $headers);
-                $sku_index              = array_search('sku', $headers);
                 $category_index         = array_search('category', $headers);
                 $type_index             = array_search('type', $headers);
                 $gender_index           = array_search('gender', $headers);
@@ -597,22 +546,15 @@ class ProductListScreen extends Screen
                 $discount_index         = array_search('discount', $headers);
                 $mp_available_index     = array_search('mp_available', $headers);
                 $image_index            = array_search('image', $headers);
-                $ozon_barcode_index     = array_search('ozon_barcode', $headers);
-                $ozon_sku_index         = array_search('ozon_sku', $headers);
-                $wb_barcode_index       = array_search('wb_barcode', $headers);
-                $wb_sku_index           = array_search('wb_sku', $headers);
-                $wb_id_index            = array_search('wb_id', $headers);
-                $yandex_barcode_index   = array_search('yandex_barcode', $headers);
-                $yandex_sku_index       = array_search('yandex_sku', $headers);
 
                 foreach ($rows as $row) {
-                    if ( $barcode_index === false || !$row[$barcode_index] ) {
+                    if ( ($article_index === false || !$row[$article_index]) || ($count_index === false || !$row[$count_index]) ) {
                         $skipped++;
                     }
                     else {
                         $brand_id       = $this->processCellValue($row, $brand_id_index, 1);
-                        $barcode        = $this->processCellValue($row, $barcode_index);
-                        $sku            = $this->processCellValue($row, $sku_index, 1);
+                        $article        = $this->processCellValue($row, $article_index);
+                        $barcode        = $this->processCellValue($row, $barcode_index, 1);
                         $category       = $this->processCellValue($row, $category_index);
                         $type           = $this->processCellValue($row, $type_index);
                         $gender         = $this->processCellValue($row, $gender_index, 3);
@@ -621,19 +563,13 @@ class ProductListScreen extends Screen
                         $min_price      = $this->processCellValue($row, $min_price_index, 2);
                         $discount       = $this->processCellValue($row, $discount_index, 2);
                         $mp_available   = (boolean)$this->processCellValue($row, $mp_available_index, 1);
-                        $image          = $this->processCellValue($row, $image_index,3);
-                        $ozon_barcode   = $this->processCellValue($row, $ozon_barcode_index);
-                        $ozon_sku       = $this->processCellValue($row, $ozon_sku_index, 1);
-                        $wb_barcode     = $this->processCellValue($row, $wb_barcode_index);
-                        $wb_sku         = $this->processCellValue($row, $wb_sku_index, 1);
-                        $wb_id          = $this->processCellValue($row, $wb_id_index, 1);
-                        $yandex_barcode = $this->processCellValue($row, $yandex_barcode_index);
-                        $yandex_sku     = $this->processCellValue($row, $yandex_sku_index, 4);
+                        $image          = $this->processCellValue($row, $image_index,5);
 
-                        $product = Product::where('barcode', $barcode)->firstOrNew();
+                        $product = Product::where('article', $article)->firstOrNew();
+
                         if ($brand_id)     $product->brand_id = $brand_id;
+                        if ($article)      $product->article = $article;
                         if ($barcode)      $product->barcode = $barcode;
-                        if ($sku)          $product->sku = $sku;
                         if ($category)     $product->category = $category;
                         if ($type)         $product->type = $type;
                         if ($gender)       $product->gender = $gender;
@@ -645,17 +581,7 @@ class ProductListScreen extends Screen
                         if ($image)        $product->image = $image;
                         $product->save();
 
-                        $code_compare = CodeCompare::where('product_id', $product->id)->firstOrNew();
-                        $code_compare->product_id = $product->id;
-                        if ($barcode)           $code_compare->product_barcode  = $barcode;
-                        if ($ozon_barcode)      $code_compare->ozon_barcode     = $ozon_barcode;
-                        if ($ozon_sku)          $code_compare->ozon_sku         = $ozon_sku;
-                        if ($wb_barcode)        $code_compare->wb_barcode       = $wb_barcode;
-                        if ($wb_sku)            $code_compare->wb_sku           = $wb_sku;
-                        if ($wb_id)             $code_compare->wb_id            = $wb_id;
-                        if ($yandex_barcode)    $code_compare->yandex_barcode   = $yandex_barcode;
-                        if ($yandex_sku)        $code_compare->yandex_sku       = $yandex_sku;
-                        $code_compare->save();
+                        if (!ProductCode::find($product->id)) ProductCode::create(['product_id' => $product->id]);
 
                         $processed++;
                     }
@@ -663,10 +589,11 @@ class ProductListScreen extends Screen
             }
 
             if ($skipped) {
-                Alert::error("Пропущено товаров - {$skipped}. Отсутствуют обязательный параметр - barcode");
+                Alert::error("Пропущено товаров - {$skipped}. Отсутствуют обязательный параметр - barcode или count");
             }
             if ($processed) {
-                Toast::success("Импорт успешно завершён. Обработано товаров - {$processed}");
+                Toast::success("Импорт таблицы успешно завершён. Обработано товаров - {$processed}");
+                ProductCodeListScreen::importProductCodes($product_ids);
             }
         }
     }
@@ -832,7 +759,7 @@ class ProductListScreen extends Screen
         }
         // Если указан wildBerries id и передан остаток
         if (
-            $product->sku
+            $product->barcode
             && (isset($request->product['wb_fbs']))
         ) {
             // Если остаток не равен null и изменился
@@ -844,7 +771,7 @@ class ProductListScreen extends Screen
                 if ($wb) {
                     $wb_helper = new WildberriesHelper($wb->token);
                     $status = $wb_helper->setCount(
-                        $product->sku,
+                        $product->barcode,
                         (int)$request->product['wb_fbs']
                     );
                     if ($status) $wb_update = 'Да';
@@ -886,11 +813,20 @@ class ProductListScreen extends Screen
         }
     }
 
+    public function changeProductAvailability(int $id):void {
+       $product = Product::find($id);
+
+       if ($product->mp_available) {
+           $product->fill(['mp_available' => 0])->save();
+       } else {
+           $product->fill(['mp_available' => 1])->save();
+       }
+    }
 
     /**
      * @param array $data
      * @param int|null $index
-     * @param int $type 0 = string, 1 = int, 2 = float, 3 = alphanumeric, 4 = sku/barcode and int
+     * @param int $type 0 = string, 1 = int, 2 = float, 3 = alphanumeric, 4 = sku/barcode and int, 5 = links
      * @return string|int|float|null
      */
     private function processCellValue(array $data, int|bool $index = null, int $type = 0):string|int|float|null
@@ -904,6 +840,8 @@ class ProductListScreen extends Screen
                 return preg_replace("/[^A-Za-z0-9]/", '', $data[$index]);
             } elseif ($type === 4) {
                 return preg_replace("/[^a-zа-яё\d.\/\-]/iu", '', $data[$index]);
+            } elseif ($type === 5) {
+                return (preg_match("/(https?:\/\/\S+)/", $data[$index], $matches) && isset($matches[0])) ? $matches[0] : null;
             } else {
                 return preg_replace("/^[a-zа-яё\d]{1}[a-zа-яё\d\s]*[a-zа-яё\d]{1}$/i", '', $data[$index]);
             }
@@ -911,4 +849,5 @@ class ProductListScreen extends Screen
 
         return null;
     }
+
 }

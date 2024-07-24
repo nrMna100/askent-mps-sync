@@ -53,7 +53,7 @@
                 }),
                 TD::make('product_id', 'Продукт')
                     ->render(function ($change) {
-                        return $change->product()?->barcode;
+                        return $change->product()?->article;
                     }),
                 TD::make('description', 'Описание')
                     ->width(200)

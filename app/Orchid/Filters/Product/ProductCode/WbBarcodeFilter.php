@@ -1,10 +1,10 @@
 <?php
 
-	namespace App\Orchid\Filters\Product;
+	namespace App\Orchid\Filters\Product\ProductCode;
 
-	use App\Models\CodeCompare;
     use Illuminate\Database\Eloquent\Builder;
     use Orchid\Filters\Filter;
+    use Orchid\Screen\Field;
     use Orchid\Screen\Fields\Input;
 
     class WbBarcodeFilter extends Filter
@@ -16,15 +16,15 @@
          */
         public function name(): string
         {
-            return 'WB артикул';
+            return 'Штрихкод WB';
         }
 
         /**
          * The array of matched parameters.
          *
-         * @return array
+         * @return array|null
          */
-        public function parameters(): array
+        public function parameters(): ?array
         {
             return ['wb_barcode'];
         }
@@ -38,25 +38,23 @@
          */
         public function run(Builder $builder): Builder
         {
-            $product_id = CodeCompare::where('wb_barcode', $this->request->get('wb_barcode'))->first()?->product_id;
-            return $builder->where('id', $product_id);
+            return $builder->where('wb_barcode', 'LIKE', "%".$this->request->get('wb_barcode')."%");
         }
 
         /**
          * Get the display fields.
+         *
+         * @return Field[]
          */
-        public function display(): array
+        public function display(): iterable
         {
             return [
                 Input::make('wb_barcode')
                     ->value($this->request->get('wb_barcode'))
-                    ->title('WB артикул'),
+                    ->title($this->name()),
             ];
         }
 
-        /**
-         * Value to be displayed
-         */
         public function value(): string
         {
             return $this->name().': '.$this->request->get('wb_barcode');

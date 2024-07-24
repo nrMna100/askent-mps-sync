@@ -3,10 +3,11 @@
 namespace App\Orchid\Screens\Product;
 
 use App\Helpers\CommonHelper;
-use App\Models\CodeCompare;
+
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductChange;
+use App\Models\ProductCode;
 use App\Orchid\Layouts\Product\ProductChangeListLayout;
 use Illuminate\Support\Carbon;
 use Orchid\Screen\Action;
@@ -38,20 +39,20 @@ class ProductInfoScreen extends Screen
 
             switch ($order->source) {
                 case 'WildBerries':
-                    $codes = CodeCompare::where('wb_barcode', $order->product_barcode)
+                    $codes = ProductCode::where('wb_article', $order->product_barcode)
                         ->first();
                     break;
                 case 'Ozon':
-                    $codes = CodeCompare::where('ozon_barcode', $order->product_barcode)
+                    $codes = ProductCode::where('ozon_article', $order->product_barcode)
                         ->first();
                     break;
                 case 'Яндекс.Маркет':
-                    $codes = CodeCompare::where('yandex_barcode', $order->product_barcode)
+                    $codes = ProductCode::where('yandex_article', $order->product_barcode)->orWhere('yandex_sku', $order->product_barcode)
                         ->first();
                     break;
             }
 
-            return $codes && Product::find(request()->route('product_id'))->barcode === $codes->product_barcode;
+            return $codes && Product::find(request()->route('product_id'))->article === $codes->product()->article;
         })?->product_barcode;
 
         return [
@@ -104,14 +105,14 @@ class ProductInfoScreen extends Screen
                     Sight::make('image', 'Изображение')->render(function ($product) {
                             if ($product->image && $product->image !== 'NULL') {
                                 return "<a href='{$product->image}' target='_blank'>
-                                          <img src='{$product->image}' height='100' alt='{$product->barcode}'>
+                                          <img src='{$product->image}' height='100' alt='{$product->article}'>
                                         </a>";
                             }
                             return null;
                         }),
-                    Sight::make('barcode', 'Артикул')->render(function ($product) {
-                        $product_codes = $product->barcode;
-                        if ($product->sku) $product_codes .= "<br>" . $product->sku;
+                    Sight::make('article', 'Артикул')->render(function ($product) {
+                        $product_codes = $product->article;
+                        if ($product->barcode) $product_codes .= "<br>" . $product->barcode;
 
                         return $product_codes;
                     }),
@@ -138,7 +139,7 @@ class ProductInfoScreen extends Screen
                             $date->translatedFormat('D, H:i:s'),
                         );
                     }),
-                    Sight::make('mp_available', 'Наличие')->usingComponent(Boolean::class),
+                    Sight::make('mp_available', 'Доступность')->usingComponent(Boolean::class),
                     Sight::make('gender', 'Пол'),
                 ]),
                 Layout::accordion([
@@ -150,20 +151,20 @@ class ProductInfoScreen extends Screen
                                     $codes = null;
                                     switch ($order->source) {
                                         case 'WildBerries':
-                                            $codes = CodeCompare::where('wb_barcode', $order->product_barcode)
+                                            $codes = ProductCode::where('wb_article', $order->product_barcode)
                                                 ->first();
                                             break;
                                         case 'Ozon':
-                                            $codes = CodeCompare::where('ozon_barcode', $order->product_barcode)
+                                            $codes = ProductCode::where('ozon_article', $order->product_barcode)
                                                 ->first();
                                             break;
                                         case 'Яндекс.Маркет':
-                                            $codes = CodeCompare::where('yandex_barcode', $order->product_barcode)
+                                            $codes = ProductCode::where('yandex_article', $order->product_barcode)->orWhere('yandex_sku', $order->product_barcode)
                                                 ->first();
                                             break;
                                     }
                                     if ($codes) {
-                                        return $codes->product_barcode;
+                                        return $codes->product()->article;
                                     }
 
                                     return null;

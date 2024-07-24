@@ -2,8 +2,8 @@
 
 namespace App\Orchid\Screens\Order;
 
-use App\Models\CodeCompare;
 use App\Models\Order;
+use App\Models\ProductCode;
 use Orchid\Screen\Action;
 use Orchid\Screen\Actions\Link;
 use Orchid\Screen\Actions\ModalToggle;
@@ -77,20 +77,17 @@ class OrderListScreen extends Screen
                         $codes = null;
                         switch ($order->source) {
                             case 'WildBerries':
-                                $codes = CodeCompare::where('wb_barcode', $order->product_barcode)
-                                    ->first();
+                                $codes = ProductCode::where('wb_article', $order->product_barcode)->first();
                                 break;
                             case 'Ozon':
-                                $codes = CodeCompare::where('ozon_barcode', $order->product_barcode)
-                                ->first();
+                                $codes = ProductCode::where('ozon_article', $order->product_barcode)->first();
                                 break;
                             case 'Яндекс.Маркет':
-                                $codes = CodeCompare::where('yandex_barcode', $order->product_barcode)
-                                    ->first();
+                                $codes = ProductCode::where('yandex_article', $order->product_barcode)->orWhere('yandex_sku', $order->product_barcode)->first();
                                 break;
                         }
                         if ($codes) {
-                            return $codes->product_barcode;
+                            return $codes->product()->article;
                         }
 
                         return null;

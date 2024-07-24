@@ -2,14 +2,13 @@
 
 namespace App\Models;
 
+use App\Orchid\Filters\Product\ProductArticleFilter;
 use App\Orchid\Filters\Product\ProductBarcodeFilter;
-use App\Orchid\Filters\Product\ProductSkuFilter;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Orchid\Filters\Filterable;
 use Orchid\Platform\Concerns\Sortable;
 use Orchid\Screen\AsSource;
-use Ramsey\Collection\Collection;
 
 class Product extends Model
 {
@@ -20,7 +19,6 @@ class Product extends Model
      */
     protected $fillable = [
         'barcode',
-        'sku',
         'brand_id',
         'category',
         'type',
@@ -37,8 +35,8 @@ class Product extends Model
      * @var array
      */
     protected $allowedFilters = [
+        'article' => ProductArticleFilter::class,
         'barcode' => ProductBarcodeFilter::class,
-        'sku' => ProductSkuFilter::class,
     ];
 
     /**
@@ -73,16 +71,6 @@ class Product extends Model
     }
 
     /**
-     * Return linked code compares
-     *
-     * @return Model
-     */
-    public function code(): Model
-    {
-        return $this->hasOne(CodeCompare::class, 'product_id', 'id')->first();
-    }
-
-    /**
      * Return linked prices
      *
      * @return Model|HasOne|object|null
@@ -100,6 +88,16 @@ class Product extends Model
     public function stocks(): Model
     {
         return $this->hasOne(ProductStock::class, 'product_id', 'id')->first();
+    }
+
+    /**
+     * Return linked codes
+     *
+     * @return Model
+     */
+    public function codes(): Model
+    {
+        return $this->hasOne(ProductCode::class, 'product_id', 'id')->first();
     }
 }
 

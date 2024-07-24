@@ -22,7 +22,7 @@ class GetOrders extends Command
      *
      * @var string
      */
-    protected $description = 'Command description';
+    protected $description = 'Получение заказов с МП';
 
     /**
      * Execute the console command.

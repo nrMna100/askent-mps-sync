@@ -1,13 +1,14 @@
 <?php
 
-namespace App\Orchid\Filters\Product\ProductCode;
+namespace App\Orchid\Filters\Product;
 
-use App\Models\Product;
+use App\Models\ProductCode;
 use Illuminate\Database\Eloquent\Builder;
 use Orchid\Filters\Filter;
+use Orchid\Screen\Field;
 use Orchid\Screen\Fields\Input;
 
-class ProductSkuFilter extends Filter
+class OzonArticleFilter extends Filter
 {
     /**
      * The displayable name of the filter.
@@ -16,17 +17,17 @@ class ProductSkuFilter extends Filter
      */
     public function name(): string
     {
-        return 'Sku';
+        return 'Артикул OZON';
     }
 
     /**
      * The array of matched parameters.
      *
-     * @return array
+     * @return array|null
      */
-    public function parameters(): array
+    public function parameters(): ?array
     {
-        return ['sku'];
+        return ['ozon_article'];
     }
 
     /**
@@ -38,27 +39,26 @@ class ProductSkuFilter extends Filter
      */
     public function run(Builder $builder): Builder
     {
-        $product_id = Product::where('sku', $this->request->get('sku'))->first()?->id;
+        $product_id = ProductCode::where('ozon_article', $this->request->get('ozon_article'))->first()?->product_id;
         return $builder->where('id', $product_id);
     }
 
     /**
      * Get the display fields.
+     *
+     * @return Field[]
      */
-    public function display(): array
+    public function display(): iterable
     {
         return [
-            Input::make('sku')
-                ->value($this->request->get('sku'))
-                ->title('Sku'),
+            Input::make('ozon_article')
+                ->value($this->request->get('ozon_article'))
+                ->title($this->name()),
         ];
     }
 
-    /**
-     * Value to be displayed
-     */
     public function value(): string
     {
-        return $this->name().': '.$this->request->get('sku');
+        return $this->name().': '.$this->request->get('ozon_article');
     }
 }

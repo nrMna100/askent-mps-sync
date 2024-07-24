@@ -3,8 +3,8 @@
 namespace App\Orchid\Screens\Product;
 
 use App\Models\ProductStock;
-use App\Orchid\Filters\Product\ProductCode\ProductSkuFilter;
-use App\Orchid\Filters\Product\ProductStock\ProductBarcodeFilter;
+use App\Orchid\Filters\Product\Common\ProductBarcodeFilter;
+use App\Orchid\Filters\Product\Common\ProductArticleFilter;
 use App\Orchid\Layouts\ProductStock\ProductStockSelection;
 use Orchid\Screen\Action;
 use Orchid\Screen\Components\Cells\DateTimeSplit;
@@ -24,8 +24,8 @@ class StockCompareListScreen extends Screen
     {
         return [
             'stocks' => ProductStock::filters([
+                ProductArticleFilter::class,
                 ProductBarcodeFilter::class,
-                ProductSkuFilter::class,
             ])->defaultSort('updated_at', 'DESC')->paginate()
         ];
     }
@@ -63,11 +63,11 @@ class StockCompareListScreen extends Screen
             Layout::table('stocks', [
                 TD::make('product_id', 'Артикул')
                     ->render(function ($stock) {
-                        $barcode = $stock->product()?->barcode;
-                        if ($stock->product()?->sku) {
-                            $barcode .= "<span class='d-block text-muted'>{$stock->product()->sku}</span>";
+                        $article = $stock->product()?->article;
+                        if ($stock->product()?->barcode) {
+                            $article .= "<span class='d-block text-muted'>{$stock->product()->barcode}</span>";
                         }
-                        return $barcode;
+                        return $article;
                     }),
                 TD::make('wb_fbo', 'FBO (WB)')
                     ->render(function ($stock) {

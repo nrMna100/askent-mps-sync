@@ -1,13 +1,13 @@
 <?php
 
-	namespace App\Orchid\Filters\Product;
+	namespace App\Orchid\Filters\Product\ProductCode;
 
-	use App\Models\CodeCompare;
     use Illuminate\Database\Eloquent\Builder;
     use Orchid\Filters\Filter;
+    use Orchid\Screen\Field;
     use Orchid\Screen\Fields\Input;
 
-    class YandexSkuFilter extends Filter
+    class YandexArticleFilter extends Filter
 	{
         /**
          * The displayable name of the filter.
@@ -16,17 +16,17 @@
          */
         public function name(): string
         {
-            return 'Yandex.Market sku';
+            return 'Артикул YM';
         }
 
         /**
          * The array of matched parameters.
          *
-         * @return array
+         * @return array|null
          */
-        public function parameters(): array
+        public function parameters(): ?array
         {
-            return ['yandex_sku'];
+            return ['yandex_article'];
         }
 
         /**
@@ -38,27 +38,25 @@
          */
         public function run(Builder $builder): Builder
         {
-            $product_id = CodeCompare::where('yandex_sku', $this->request->get('yandex_sku'))->first()?->product_id;
-            return $builder->where('id', $product_id);
+            return $builder->where('yandex_article', 'LIKE', "%".$this->request->get('yandex_article')."%");
         }
 
         /**
          * Get the display fields.
+         *
+         * @return Field[]
          */
-        public function display(): array
+        public function display(): iterable
         {
             return [
-                Input::make('yandex_sku')
-                    ->value($this->request->get('yandex_sku'))
+                Input::make('yandex_article')
+                    ->value($this->request->get('yandex_article'))
                     ->title($this->name()),
             ];
         }
 
-        /**
-         * Value to be displayed
-         */
         public function value(): string
         {
-            return $this->name().': '.$this->request->get('yandex_sku');
+            return $this->name().': '.$this->request->get('yandex_article');
         }
 	}

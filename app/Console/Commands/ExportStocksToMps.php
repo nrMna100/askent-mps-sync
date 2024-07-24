@@ -28,13 +28,14 @@ class ExportStocksToMps extends Command
      *
      * @var string
      */
-    protected $description = 'Command description';
+    protected $description = 'Экспорт остатков товаров на МП';
 
     /**
      * Execute the console command.
      */
     public function handle()
     {
+        return;
         $productStocks = ProductStock::all();
         if ($productStocks->isEmpty()) return;
 
@@ -53,9 +54,11 @@ class ExportStocksToMps extends Command
 
             $product = Product::find($productStock->product_id);
 
+            if (!$product->mp_available) continue;
+
             try {
-                if ($productStock->product()->count !== $productStock->wb_fbs) {
-                    if ($wb && $wb_helper->setCount($product->code()->wb_sku, $productStock->product()->count)) {
+                if ($wb_helper && $wb_helper->productExists($product->codes()) && $productStock->product()->count !== $productStock->wb_fbs) {
+                    if ($wb_helper->setCount($product->codes()->wb_barcode, $productStock->product()->count)) {
                         ProductChange::create([
                             'source' => 'CRM',
                             'product_id' => $product->id,
@@ -72,8 +75,8 @@ class ExportStocksToMps extends Command
             }
 
             try {
-                if ($productStock->product()->count !== $productStock->ozon_fbs) {
-                    if ($ozon_helper && $ozon_helper->setCount($product->code()->ozon_barcode, (int)$product->code()->ozon_id, $productStock->product()->count)) {
+                if ($ozon_helper && $ozon_helper->productExists($product->codes()) && $productStock->product()->count !== $productStock->ozon_fbs) {
+                    if ($ozon_helper->setCount($product->codes()->ozon_article, (int)$product->codes()->ozon_id, $productStock->product()->count)) {
                         ProductChange::create([
                             'source' => 'CRM',
                             'product_id' => $product->id,
@@ -90,8 +93,8 @@ class ExportStocksToMps extends Command
             }
 
             try {
-                if ($productStock->product()->count !== $productStock->yandex_market_fbs) {
-                    if ($ym_helper && $ym_helper->setCount($product->code()->yandex_sku, $productStock->product()->count)) {
+                if ($ym_helper && $ym_helper->productExists($product->codes()) && $productStock->product()->count !== $productStock->yandex_market_fbs) {
+                    if ($ym_helper->setCount($product->codes()->yandex_sku, $productStock->product()->count)) {
                         ProductChange::create([
                             'source' => 'CRM',
                             'product_id' => $product->id,

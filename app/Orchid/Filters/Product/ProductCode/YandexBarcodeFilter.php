@@ -1,13 +1,13 @@
 <?php
 
-	namespace App\Orchid\Filters\Product;
+	namespace App\Orchid\Filters\Product\ProductCode;
 
-	use App\Models\CodeCompare;
     use Illuminate\Database\Eloquent\Builder;
     use Orchid\Filters\Filter;
+    use Orchid\Screen\Field;
     use Orchid\Screen\Fields\Input;
 
-    class WbSkuFilter extends Filter
+    class YandexBarcodeFilter extends Filter
 	{
         /**
          * The displayable name of the filter.
@@ -16,17 +16,17 @@
          */
         public function name(): string
         {
-            return 'WB sku';
+            return 'Штрихкод YM';
         }
 
         /**
          * The array of matched parameters.
          *
-         * @return array
+         * @return array|null
          */
-        public function parameters(): array
+        public function parameters(): ?array
         {
-            return ['wb_sku'];
+            return ['yandex_barcode'];
         }
 
         /**
@@ -38,27 +38,25 @@
          */
         public function run(Builder $builder): Builder
         {
-            $product_id = CodeCompare::where('wb_sku', $this->request->get('wb_sku'))->first()?->product_id;
-            return $builder->where('id', $product_id);
+            return $builder->where('yandex_barcode', 'LIKE', "%".$this->request->get('yandex_barcode')."%");
         }
 
         /**
          * Get the display fields.
+         *
+         * @return Field[]
          */
-        public function display(): array
+        public function display(): iterable
         {
             return [
-                Input::make('wb_sku')
-                    ->value($this->request->get('wb_sku'))
-                    ->title('WB sku'),
+                Input::make('yandex_barcode')
+                    ->value($this->request->get('yandex_barcode'))
+                    ->title($this->name()),
             ];
         }
 
-        /**
-         * Value to be displayed
-         */
         public function value(): string
         {
-            return $this->name().': '.$this->request->get('wb_sku');
+            return $this->name().': '.$this->request->get('yandex_barcode');
         }
 	}
