@@ -41,14 +41,6 @@ class ExportStocksToMps extends Command
 
         $tg = new TelegramHelper();
 
-        $wb   = OrderSource::where('name', 'WildBerries')->first();
-        $ozon = OrderSource::where('name', 'Ozon')->first();
-        $ym   = OrderSource::where('name', 'Яндекс.Маркет')->first();
-
-        $wb_helper   = new WildberriesHelper($wb->token);
-        $ozon_helper = new OzonHelper($ozon->token, $ozon->login);
-        $ym_helper   = new YandexMarketHelper($ym->token, $ym->login);
-
         foreach ($productStocks as $productStock) {
             if (is_null($productStock->product()->count)) continue;
 
@@ -56,58 +48,36 @@ class ExportStocksToMps extends Command
 
             if (!$product->mp_available) continue;
 
-            try {
-                if ($wb_helper && $wb_helper->productExists($product->codes()) && $productStock->product()->count !== $productStock->wb_fbs) {
-                    if ($wb_helper->setCount($product->codes()->wb_barcode, $productStock->product()->count)) {
-                        ProductChange::create([
-                            'source' => 'CRM',
-                            'product_id' => $product->id,
-                            'description' => 'FBS склад (WB)',
-                            'context' => "{$productStock->wb_fbs} ➞ {$productStock->product()->count}",
-                        ]);
-
-                        $productStock->fill(['wb_fbs' => $productStock->product()->count])->save();
+            foreach (OrderSource::all() as $source) {
+                if ($source->name === 'WildBerries') {
+                    try {
+                        $helper = new WildberriesHelper($source->token);
+                        $helper->exportStocksToMps($product, $productStock);
+                    } catch (\Throwable $e) {
+                        Log::error(CommonHelper::write_error($e));
+                        $tg->sendMessage(CommonHelper::write_error($e), config('services.telegram.groups.errors.id'));
                     }
                 }
-            } catch (\Throwable $e) {
-                Log::error(CommonHelper::write_error($e));
-                $tg->sendMessage(CommonHelper::write_error($e), config('services.telegram.groups.errors.id'));
-            }
 
-            try {
-                if ($ozon_helper && $ozon_helper->productExists($product->codes()) && $productStock->product()->count !== $productStock->ozon_fbs) {
-                    if ($ozon_helper->setCount($product->codes()->ozon_article, (int)$product->codes()->ozon_id, $productStock->product()->count)) {
-                        ProductChange::create([
-                            'source' => 'CRM',
-                            'product_id' => $product->id,
-                            'description' => 'FBS склад (OZON)',
-                            'context' => "{$productStock->ozon_fbs} ➞ {$productStock->product()->count}",
-                        ]);
-
-                        $productStock->fill(['ozon_fbs' => $productStock->product()->count])->save();
+                if ($source->name === 'Ozon') {
+                    try {
+                        $helper = new OzonHelper($source->token, $source->login);
+                        $helper->exportStocksToMps($product, $productStock);
+                    } catch (\Throwable $e) {
+                        Log::error(CommonHelper::write_error($e));
+                        $tg->sendMessage(CommonHelper::write_error($e), config('services.telegram.groups.errors.id'));
                     }
                 }
-            }  catch (\Throwable $e) {
-                Log::error(CommonHelper::write_error($e));
-                $tg->sendMessage(CommonHelper::write_error($e), config('services.telegram.groups.errors.id'));
-            }
 
-            try {
-                if ($ym_helper && $ym_helper->productExists($product->codes()) && $productStock->product()->count !== $productStock->yandex_market_fbs) {
-                    if ($ym_helper->setCount($product->codes()->yandex_sku, $productStock->product()->count)) {
-                        ProductChange::create([
-                            'source' => 'CRM',
-                            'product_id' => $product->id,
-                            'description' => 'FBS склад (YM)',
-                            'context' => "{$productStock->yandex_market_fbs} ➞ {$productStock->product()->count}",
-                        ]);
-
-                        $productStock->fill(['yandex_market_fbs' => $productStock->product()->count])->save();
+                if ($source->name === 'Яндекс.Маркет') {
+                    try {
+                        $helper = new YandexMarketHelper($source->token, $source->login);
+                        $helper->exportStocksToMps($product, $productStock);
+                    } catch (\Throwable $e) {
+                        Log::error(CommonHelper::write_error($e));
+                        $tg->sendMessage(CommonHelper::write_error($e), config('services.telegram.groups.errors.id'));
                     }
                 }
-            } catch (\Throwable $e) {
-                Log::error(CommonHelper::write_error($e));
-                $tg->sendMessage(CommonHelper::write_error($e), config('services.telegram.groups.errors.id'));
             }
         }
     }

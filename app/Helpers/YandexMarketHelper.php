@@ -1,16 +1,21 @@
 <?php
 
-	namespace App\Helpers;
+    namespace App\Helpers;
 
     use App\Models\Order;
     use App\Models\Product;
+    use App\Models\ProductChange;
     use App\Models\ProductCode;
+    use App\Models\ProductPrice;
+    use App\Models\ProductStock;
     use Carbon\Carbon;
     use GuzzleHttp\Client;
     use GuzzleHttp\Psr7\Request;
+    use Illuminate\Support\Collection;
+    use Illuminate\Support\Facades\DB;
 
     class YandexMarketHelper
-	{
+    {
         private string $business_id;
         private string|null $campaign;
         private string $endpoint;
@@ -32,6 +37,7 @@
          */
         public function getOrders(string $from_date = null):?array
         {
+            /* https://yandex.ru/dev/market/partner-api/doc/ru/reference/orders/getOrders */
             $from = $from_date ?? Carbon::now()->subMinutes(10)->format('d-m-Y');
             $client = new Client();
             $headers = [
@@ -47,6 +53,111 @@
             return null;
         }
 
+        public function importStocksFromMps(): void {
+            DB::table('product_codes')->orderBy('id')
+                ->chunk(500, function (Collection $product_codes) {
+                    $apiData = $this->getProductReports(
+                        $product_codes
+                            ->where('yandex_sku', '!=', null)
+                            ->pluck('yandex_sku')
+                            ->toArray()
+                    );
+
+                    if (is_null($apiData)) return;
+
+                    foreach ($apiData as $apiCard) {
+                        $product = ProductCode::where('yandex_sku', $apiCard->shopSku)->first()?->product();
+                        if (is_null($product) || !$product->mp_available) continue;
+
+                        $stocks = ProductStock::where('product_id', $product->id)->first();
+                        if (is_null($stocks)) continue;
+
+                        $ya_fbs_reserved = 0;
+                        $ya_fbs_stock = 0;
+                        $stocks = $product->stocks();
+
+                        $current_fbs_stock = $stocks->yandex_market_fbs ?? 0;
+                        $current_fbs_reserved_stock = $stocks->yandex_market_fbs_reserved ?? 0;
+
+                        if (isset($apiCard->warehouses) && is_array($apiCard->warehouses)) {
+                            foreach ($apiCard->warehouses as $warehouse) {
+                                if (isset($warehouse->stocks) && is_array($warehouse->stocks)) {
+                                    foreach ($warehouse->stocks as $stock) {
+                                        if ($stock->type === 'AVAILABLE')
+                                            $ya_fbs_stock = $stock->count ?? 0;
+                                        if ($stock->type === 'FREEZE')
+                                            $ya_fbs_reserved = $stock->count ?? 0;
+
+                                    }
+                                }
+                            }
+                        }
+
+                        if ($current_fbs_stock != $ya_fbs_stock) {
+                            ProductChange::create([
+                                'source' => 'Yandex.Market',
+                                'product_id' => $product->id,
+                                'description' => 'FBS склад',
+                                'context' => "{$current_fbs_stock} ➞ {$ya_fbs_stock}",
+                            ]);
+
+                            $updated_product_stock = $product->count - ($current_fbs_stock - $ya_fbs_stock);
+
+                            ProductChange::create([
+                                'source' => 'CRM',
+                                'product_id' => $product->id,
+                                'description' => 'Остаток',
+                                'context' => "{$product->count} ➞ {$updated_product_stock}",
+                            ]);
+
+                            $product->fill(['count' => $updated_product_stock])->save();
+                        }
+
+                        if ($current_fbs_reserved_stock != $ya_fbs_reserved) {
+                            ProductChange::create([
+                                'source' => 'Yandex.Market',
+                                'product_id' => $product->id,
+                                'description' => 'FBS Резерв',
+                                'context' => "{$current_fbs_reserved_stock} ➞ {$ya_fbs_reserved}",
+                            ]);
+                        }
+
+                        $stocks->yandex_market_fbs = $ya_fbs_stock;
+                        $stocks->yandex_market_fbs_reserved = $ya_fbs_reserved;
+                        $stocks->save();
+                    }
+                });
+        }
+
+
+        public function importPricesFromMps(): void
+        {
+            DB::table('product_codes')->orderBy('id')
+                ->chunk(500, function (Collection $product_codes) {
+                    $apiData = $this->getProductReports(
+                        $product_codes
+                            ->where('yandex_sku', '!=', null)
+                            ->pluck('yandex_sku')
+                            ->toArray()
+                    );
+
+                    if (is_null($apiData)) return;
+
+                    foreach ($apiData as $apiCard) {
+                        $product = ProductCode::where('yandex_sku', $apiCard->shopSku)->first()?->product();
+                        if (is_null($product) || !$product->mp_available) continue;
+
+                        $product_prices = ProductPrice::where('product_id', $product->id)->firstOrNew();
+                        $product_prices
+                            ->fill([
+                                'product_id' => $product->id,
+                                'ya_market_price' => property_exists($apiCard, 'price') ? $apiCard->price : null,
+                            ])
+                            ->save();
+                    }
+                });
+        }
+
         /**
          * Get products report
          *
@@ -55,6 +166,8 @@
          */
         public function getProductReports(array $skus):?array
         {
+            /* https://yandex.ru/dev/market/partner-api/doc/ru/reference/assortment/getGoodsStats */
+            /* Из документации: Max items: 500 */
             $client = new Client();
             $headers = [
                 'Authorization' => $this->token,
@@ -94,6 +207,8 @@
         }
         public function getProduct(string $offerId):?object
         {
+            /* https://yandex.ru/dev/market/partner-api/doc/ru/reference/business-assortment/getOfferMappings */
+            /* Из документации: Лимит: 600 запросов в минуту, не более 200 товаров в одном запросе */
             $client = new Client();
             $headers = [
                 'Authorization' => $this->token,
@@ -116,35 +231,25 @@
             return null;
         }
 
-        /**
-         * Get products report
-         *
-         * @param array $skus
-         * @return array|null
-         */
-        public function getProductList(array $skus):?array
+        public function productExists(Product $product):bool
         {
-            $client = new Client();
-            $headers = [
-                'Authorization' => $this->token,
-                'Content-Type' => 'application/json'
-            ];
-            $body = json_encode([
-                'offerIds' => $skus
-            ]);
-            $request = new Request('POST', "{$this->endpoint}/businesses/{$this->business_id}/offer-mappings", $headers, $body);
-            $response = $client->sendAsync($request)->wait();
-
-            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
-                return json_decode($response->getBody()->getContents())?->result?->offerMappings;
-            }
-
-            return null;
+            return $product->codes()->yandex_barcode && $product->codes()->yandex_sku;
         }
 
-        public function productExists(ProductCode $productCode):bool
+        public function exportStocksToMps (Product $product, ProductStock $productStock): void
         {
-            return $productCode->yandex_barcode && $productCode->yandex_sku;
+            if ($this->productExists($product) && $product->count !== $productStock->yandex_market_fbs) {
+                if ($this->setCount($product->codes()->yandex_sku, $product->count)) {
+                    ProductChange::create([
+                        'source' => 'CRM',
+                        'product_id' => $product->id,
+                        'description' => 'FBS склад (YM)',
+                        'context' => "{$productStock->yandex_market_fbs} ➞ {$product->count}",
+                    ]);
+
+                    $productStock->fill(['yandex_market_fbs' => $product->count])->save();
+                }
+            }
         }
 
         /**
@@ -172,6 +277,7 @@
 
         public function setCount(string $sku, int $count):bool
         {
+            /* https://yandex.ru/dev/market/partner-api/doc/ru/reference/stocks/updateStocks */
             $client = new Client();
             $headers = [
                 'Authorization' => $this->token,
@@ -246,6 +352,7 @@
          */
         public function setPrice(array $offers):bool
         {
+            /* https://yandex.ru/dev/market/partner-api/doc/ru/reference/assortment/updatePrices */
             $client = new Client();
             $headers = [
                 'Authorization' => $this->token,
@@ -263,4 +370,4 @@
 
             return false;
         }
-	}
+    }

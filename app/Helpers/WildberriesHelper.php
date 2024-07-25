@@ -1,11 +1,12 @@
 <?php
 
-	namespace App\Helpers;
+    namespace App\Helpers;
 
     use App\Models\Order;
     use App\Models\Product;
     use App\Models\ProductChange;
     use App\Models\ProductCode;
+    use App\Models\ProductPrice;
     use App\Models\ProductStock;
     use Carbon\Carbon;
     use GuzzleHttp\Client;
@@ -13,7 +14,7 @@
     use Illuminate\Support\Facades\DB;
 
     class WildberriesHelper
-	{
+    {
 
         private string $discounts_prices_endpoint;
         private string $suppliers_endpoint;
@@ -38,6 +39,7 @@
          */
         public function getOrders(string $date_from = null):?array
         {
+            /* https://openapi.wildberries.ru/statistics/api/ru/#tag/Statistika/paths/~1api~1v1~1supplier~1orders/get */
             $client = new Client();
             $headers = [
                 'Authorization' => $this->token
@@ -52,6 +54,37 @@
             return null;
         }
 
+        public function importStocksFromMps(): void {
+            $this->syncFboStocks();
+            $this->syncFbsStocks();
+        }
+
+        public function importPricesFromMps(): void
+        {
+            $apiData = $this->getProducts();
+
+            if (is_null($apiData)) return;
+
+            foreach ($apiData as $apiCard) {
+                $product = ProductCode::where('wb_id', $apiCard->nmID)->first()?->product();
+                if (is_null($product) || !$product->mp_available) continue;
+
+                $old_price = $apiCard->sizes[0]->price;
+                $price = $apiCard->sizes[0]->discountedPrice;
+
+                $product_prices = ProductPrice::where('product_id', $product->id)->firstOrNew();
+                $product_prices
+                    ->fill([
+                        'product_id' => $product->id,
+                        'wb_price' => $price,
+                        'wb_discount' => round(($old_price - $price) * 100 / $old_price),
+                        'wb_old_price' => $old_price
+                    ])
+                    ->save();
+            }
+        }
+
+
         /**
          * Get statuses list of orders
          *
@@ -60,6 +93,7 @@
          */
         public function getOrdersStatuses(array $orders_ids):?array
         {
+            /* https://openapi.wildberries.ru/marketplace/api/ru/#tag/Sborochnye-zadaniya/paths/~1api~1v3~1orders~1status/post */
             $client = new Client();
             $headers = [
                 'Authorization' => $this->token,
@@ -86,6 +120,7 @@
          * @return object|null
          */
         public function getNomenclature(string $wb_barcode):?object {
+            /* https://openapi.wildberries.ru/content/api/ru/#tag/Prosmotr/paths/~1content~1v2~1get~1cards~1list/post */
             $client = new Client();
             $headers = [
                 'Authorization' => $this->token
@@ -113,8 +148,8 @@
         }
 
         public function getNomenclatures(int $limit, ?string $updatedAt = null, ?int $nmID = null):?object {
-            /* Из документации: Чтобы получить полный список номенклатур, если их больше 100, необходимо воспользоваться пагинацией. */
             /* https://openapi.wildberries.ru/content/api/ru/#tag/Prosmotr/paths/~1content~1v2~1get~1cards~1list/post */
+            /* Из документации: Чтобы получить полный список номенклатур, если их больше 100, необходимо воспользоваться пагинацией. */
             $client = new Client();
 
             $headers = [
@@ -144,35 +179,13 @@
         }
 
         /**
-         * Get product prices and discounts
-         *
-         * @param string $wb_id
-         * @return object|null
-         */
-        public function getProductPrices(string $wb_id):?object
-        {
-            $client = new Client();
-            $headers = [
-                'Authorization' => $this->token
-            ];
-
-            $request = new Request('GET', "{$this->discounts_prices_endpoint}/api/v2/list/goods/filter?limit=1&filterNmID={$wb_id}", $headers);
-            $response = $client->sendAsync($request)->wait();
-
-            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
-                return json_decode($response->getBody()->getContents())?->data?->listGoods[0];
-            }
-
-            return null;
-        }
-
-        /**
          * Get product list
          *
          * @return array|null
          */
         public function getProducts():?array
         {
+            /* https://openapi.wildberries.ru/prices/api/ru/#tag/Spiski-tovarov/paths/~1api~1v2~1list~1goods~1filter/get */
             $client = new Client();
             $headers = [
                 'Authorization' => $this->token
@@ -220,6 +233,7 @@
          */
         public function setCount(string $barcode, int $count):bool
         {
+            /* https://openapi.wildberries.ru/marketplace/api/ru/#tag/Ostatki/paths/~1api~1v3~1stocks~1%7BwarehouseId%7D/put */
             $client = new Client();
             $headers = [
                 'Authorization' => $this->token,
@@ -254,6 +268,7 @@
          */
         public function setPrice(int $wb_id, int $price, int $discount = 0):bool
         {
+            /* https://openapi.wildberries.ru/prices/api/ru/#tag/Ustanovka-cen-i-skidok/paths/~1api~1v2~1upload~1task/post */
             $client = new Client();
             $headers = [
                 'Authorization' => $this->token
@@ -278,9 +293,25 @@
             return false;
         }
 
-        public function productExists(ProductCode $productCode):bool
+        public function exportStocksToMps (Product $product, ProductStock $productStock): void
         {
-            return $productCode->wb_barcode && $productCode->wb_id;
+            if ($this->productExists($product) && $product->count !== $productStock->wb_fbs) {
+                if ($this->setCount($product->codes()->wb_barcode, $product->count)) {
+                    ProductChange::create([
+                        'source' => 'CRM',
+                        'product_id' => $product->id,
+                        'description' => 'FBS склад (WB)',
+                        'context' => "{$productStock->wb_fbs} ➞ {$product->count}",
+                    ]);
+
+                    $productStock->fill(['wb_fbs' => $product->count])->save();
+                }
+            }
+        }
+
+        public function productExists(Product $product):bool
+        {
+            return $product->codes()->wb_barcode && $product->codes()->wb_id;
         }
 
         public function importCodesFromMps(?array $product_ids = null):void
@@ -339,6 +370,7 @@
 
         public function syncFboStocks():void
         {
+            /* https://openapi.wildberries.ru/statistics/api/ru/#tag/Statistika/paths/~1api~1v1~1supplier~1stocks/get */
             $client = new Client();
             $headers = [
                 'Authorization' => $this->token
@@ -392,6 +424,7 @@
 
         public function syncFbsStocks():void
         {
+            /* https://openapi.wildberries.ru/marketplace/api/ru/#tag/Ostatki/paths/~1api~1v3~1stocks~1%7BwarehouseId%7D/post */
             DB::table('product_codes')
                 ->orderBy('id')
                 ->chunk(500, function ($codes) {
@@ -457,4 +490,4 @@
                     }
                 });
         }
-	}
+    }

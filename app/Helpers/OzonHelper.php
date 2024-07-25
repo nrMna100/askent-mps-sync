@@ -1,16 +1,19 @@
 <?php
 
-	namespace App\Helpers;
+    namespace App\Helpers;
 
-	use App\Models\Order;
+    use App\Models\Order;
     use App\Models\Product;
+    use App\Models\ProductChange;
     use App\Models\ProductCode;
+    use App\Models\ProductPrice;
+    use App\Models\ProductStock;
     use Carbon\Carbon;
     use GuzzleHttp\Client;
     use GuzzleHttp\Psr7\Request;
 
     class OzonHelper
-	{
+    {
         private string $client_id;
         private string $endpoint;
         private string $token;
@@ -30,6 +33,7 @@
          */
         public function getOrders(string $date_from = null):?array
         {
+            /* https://docs.ozon.ru/api/seller/#operation/PostingAPI_GetFbsPostingUnfulfilledList */
             $client = new Client();
             $headers = [
                 'Api-Key'       => $this->token,
@@ -68,6 +72,110 @@
             return null;
         }
 
+        public function importStocksFromMps(): void
+        {
+            $limit = 1000;
+            $total = $limit;
+            $lastId = null;
+
+            while ($limit <= $total) {
+                $apiData = $this->getProductInfoStocks($limit, $lastId);
+
+                if (is_null($apiData)) break;
+
+                $total = $apiData->result->total;
+                $lastId = $apiData->result->last_id;
+
+                foreach ($apiData->result->items as $apiCard) {
+                    $product_codes = ProductCode::where('ozon_article', $apiCard->offer_id)->first();
+                    if (is_null($product_codes)) continue;
+
+                    $product = Product::find($product_codes->product_id);
+                    if (is_null($product) || !$product->mp_available) continue;
+
+                    $product_stocks = ProductStock::where('product_id', $product->id)->first();
+                    if (is_null($product_stocks)) continue;
+
+                    $product_fbs_stocks = $product_stocks->ozon_fbs ?? 0;
+                    $apiCardStocks = [];
+
+                    foreach ($apiCard->stocks as $stocks) {
+                        if ($stocks->type === 'fbs') {
+                            $apiCardStocks["fbs_present"] = $stocks->present;
+                            $apiCardStocks["fbs_reserved"] = $stocks->reserved;
+                        } else if ($stocks->type === 'fbo') {
+                            $apiCardStocks["fbo_present"] = $stocks->present;
+                        }
+                    }
+
+                    $product_stocks->ozon_fbo = $apiCardStocks["fbo_present"];
+                    $product_stocks->save();
+
+                    if ($product_stocks->ozon_fbs_reserved !== $apiCardStocks["fbs_reserved"]) {
+                        ProductChange::create([
+                            'source' => 'Ozon',
+                            'product_id' => $product->id,
+                            'description' => 'FBS Резерв',
+                            'context' => "{$product_stocks->ozon_fbs_reserved} ➞ {$apiCardStocks["fbs_reserved"]}",
+                        ]);
+                    }
+
+                    $product_stocks->ozon_fbs_reserved = $apiCardStocks["fbs_reserved"];
+                    $product_stocks->save();
+
+                    $product_fbs_stocks_without_reserve = $apiCardStocks["fbs_present"] - $product_stocks->ozon_fbs_reserved;
+
+                    if ($product_fbs_stocks !== $product_fbs_stocks_without_reserve) {
+                        ProductChange::create([
+                            'source' => 'Ozon',
+                            'product_id' => $product->id,
+                            'description' => 'FBS склад',
+                            'context' => "{$product_fbs_stocks} ➞ {$product_fbs_stocks_without_reserve}",
+                        ]);
+
+                        $updated_product_stock = $product->count - ($product_fbs_stocks - $product_fbs_stocks_without_reserve);
+
+                        ProductChange::create([
+                            'source' => 'CRM',
+                            'product_id' => $product->id,
+                            'description' => 'Остаток',
+                            'context' => "{$product->count} ➞ {$updated_product_stock}",
+                        ]);
+
+                        $product->fill(['count' => $updated_product_stock])->save();
+                    }
+
+                    $product_stocks->ozon_fbs = $product_fbs_stocks_without_reserve;
+                    $product_stocks->save();
+                }
+            }
+        }
+
+        public function importPricesFromMps(): void
+        {
+            $apiData = $this->getProducts();
+
+            if (is_null($apiData)) return;
+
+            foreach ($apiData as $apiCard) {
+                $product = ProductCode::where('ozon_article', $apiCard->offer_id)->first()?->product();
+                if (is_null($product) || !$product->mp_available) continue;
+
+                $old_price = $apiCard->price;
+                $price = strlen($apiCard->marketing_price) ? $apiCard->marketing_price : $apiCard->old_price;
+
+                $product_prices = ProductPrice::where('product_id', $product->id)->firstOrNew();
+                $product_prices
+                    ->fill([
+                        'product_id' => $product->id,
+                        'ozon_price' => $price,
+                        'ozon_discount' => round(($old_price - $price) * 100 / $old_price),
+                        'ozon_old_price' => $old_price
+                    ])
+                    ->save();
+            }
+        }
+
         /**
          * Get products ids
          *
@@ -75,6 +183,7 @@
          */
         public function getProducts():?array
         {
+            /* https://docs.ozon.ru/api/seller/#operation/ProductAPI_GetProductList */
             $client = new Client();
             $headers = [
                 'Client-Id' => $this->client_id,
@@ -101,9 +210,25 @@
             return null;
         }
 
-        public function productExists(ProductCode $productCode):bool
+        public function productExists(Product $product):bool
         {
-            return $productCode->ozon_article && $productCode->ozon_id;
+            return $product->codes()->ozon_article && $product->codes()->ozon_id;
+        }
+
+        public function exportStocksToMps (Product $product, ProductStock $productStock): void
+        {
+            if ($this->productExists($product) && $product->count !== $productStock->ozon_fbs) {
+                if ($this->setCount($product->codes()->ozon_article, (int)$product->codes()->ozon_id, $product->count)) {
+                    ProductChange::create([
+                        'source' => 'CRM',
+                        'product_id' => $product->id,
+                        'description' => 'FBS склад (OZON)',
+                        'context' => "{$productStock->ozon_fbs} ➞ {$product->count}",
+                    ]);
+
+                    $productStock->fill(['ozon_fbs' => $product->count])->save();
+                }
+            }
         }
 
         public function importCodesFromMps(?array $product_ids = null):void
@@ -148,6 +273,33 @@
             }
         }
 
+        public function getProductInfoStocks(int $limit, ?string $lastId = null):?object
+        {
+            /* https://docs.ozon.ru/api/seller/#operation/ProductAPI_GetProductInfoStocksV3 */
+            /* Из документации: Количество значений на странице. Минимум — 1, максимум — 1000. */
+            $client = new Client();
+            $headers = [
+                'Client-Id' => $this->client_id,
+                'Api-Key' => $this->token
+            ];
+            $body= json_encode([
+                'filter' => [
+                    'visibility' => 'All'
+                ],
+                'limit' => $limit,
+                'last_id' => $lastId
+            ]);
+
+            $request = new Request('POST', "{$this->endpoint}/v3/product/info/stocks", $headers, $body);
+            $response = $client->sendAsync($request)->wait();
+
+            if ($response->getStatusCode() >= 200 &&  $response->getStatusCode() <= 299) {
+                return json_decode($response->getBody()->getContents());
+            }
+
+            return null;
+        }
+
         /**
          * Get products info
          *
@@ -156,6 +308,7 @@
          */
         public function getProductsInfo(array $products_ids):?array
         {
+            /* https://docs.ozon.ru/api/seller/#operation/ProductAPI_GetProductInfoListV2 */
             $client = new Client();
             $headers = [
                 'Client-Id' => $this->client_id,
@@ -204,6 +357,7 @@
 
         public function getProductAttribute(string $ozon_id):?object
         {
+            /* https://docs.ozon.ru/api/seller/#operation/ProductAPI_GetProductAttributesV3 */
             $client = new Client();
             $headers = [
                 'Client-Id' => $this->client_id,
@@ -254,6 +408,7 @@
 
         public function setCount(string $ozon_barcode, int $ozon_id, int $stock):bool
         {
+            /* https://docs.ozon.ru/api/seller/#operation/ProductAPI_ImportProductsStocks */
             $client = new Client();
             $headers = [
                 'Client-Id' => $this->client_id,
@@ -289,6 +444,7 @@
          */
         public function setPrice(int $ozon_sku, string $price, string $old_price = '0'):bool
         {
+            /* https://docs.ozon.ru/api/seller/#operation/ProductAPI_ProductStocksByWarehouseFbs */
             $client = new Client();
             $headers = [
                 'Client-Id' => $this->client_id,
@@ -313,4 +469,4 @@
 
             return false;
         }
-	}
+    }

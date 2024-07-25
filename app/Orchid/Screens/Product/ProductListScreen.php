@@ -30,7 +30,6 @@ use Orchid\Screen\Actions\Link;
 use Orchid\Screen\Actions\ModalToggle;
 use Orchid\Screen\Components\Cells\Boolean;
 use Orchid\Screen\Fields\Input;
-use Orchid\Screen\Fields\Switcher;
 use Orchid\Screen\Screen;
 use Orchid\Screen\TD;
 use Orchid\Support\Color;
@@ -283,12 +282,6 @@ class ProductListScreen extends Screen
                         ->min(0)
                         ->max(999999)
                         ->step(1),
-                    Input::make('product.wb_fbo')
-                        ->title('Wildberries (FBO)')
-                        ->type('number')
-                        ->min(0)
-                        ->max(999999)
-                        ->step(1),
                     Input::make('product.wb_fbs')
                         ->title('Wildberries (FBS)')
                         ->type('number')
@@ -301,9 +294,6 @@ class ProductListScreen extends Screen
                         ->min(0)
                         ->max(999999)
                         ->step(1),
-                    Switcher::make('product.sync_stocks')
-                        ->title('Синхронизировать остатки')
-                        ->sendTrueOrFalse()
                 ])
             ])
                 ->title('Управление остатками')
@@ -451,10 +441,8 @@ class ProductListScreen extends Screen
         return [
             'product' => [
                 'ozon_fbs'          => (int)$stock?->ozon_fbs,
-                'wb_fbo'            => (int)$stock?->wb_fbo,
                 'wb_fbs'            => (int)$stock?->wb_fbs,
                 'yandex_market_fbs' => (int)$stock?->yandex_market_fbs,
-                'sync_stocks'       => $stock?->sync_stocks
             ]
         ];
     }
@@ -484,9 +472,13 @@ class ProductListScreen extends Screen
             $sheet->setCellValue('J1', 'discount');
             $sheet->setCellValue('K1', 'mp_available');
             $sheet->setCellValue('L1', 'image');
+            $sheet->setCellValue('M1', 'ozon_fbo');
+            $sheet->setCellValue('N1', 'wb_fbo');
 
             $row = 2;
             foreach ($products as $product) {
+                $product_stocks = ProductStock::where('product_id', $product->id)->first();
+
                 $sheet->setCellValue("A{$row}", $product->article);
                 $sheet->setCellValue("B{$row}", $product->barcode);
                 $sheet->setCellValue("C{$row}", $product->count);
@@ -499,6 +491,8 @@ class ProductListScreen extends Screen
                 $sheet->setCellValue("J{$row}", $product->discount);
                 $sheet->setCellValue("K{$row}", $product->mp_available);
                 $sheet->setCellValue("L{$row}", $product->image);
+                $sheet->setCellValue("M{$row}", $product_stocks ? $product_stocks->ozon_fbo : 0);
+                $sheet->setCellValue("N{$row}", $product_stocks ? ($product_stocks->wb_fbo['quantity'] ?? 0 ) : 0);
 
                 $row++;
             }
@@ -874,13 +868,13 @@ class ProductListScreen extends Screen
     }
 
     public function changeProductAvailability(Request $request):void {
-       $product = Product::find($request->id);
+        $product = Product::find($request->id);
 
-       if ($product->mp_available) {
-           $product->fill(['mp_available' => 0])->save();
-       } else {
-           $product->fill(['mp_available' => 1])->save();
-       }
+        if ($product->mp_available) {
+            $product->fill(['mp_available' => 0])->save();
+        } else {
+            $product->fill(['mp_available' => 1])->save();
+        }
     }
 
     /**
