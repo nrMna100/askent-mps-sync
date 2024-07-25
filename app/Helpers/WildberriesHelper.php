@@ -283,7 +283,7 @@
             return $productCode->wb_barcode && $productCode->wb_id;
         }
 
-        public function importCodesFromMps(?array $product_code_ids):void
+        public function importCodesFromMps(?array $product_ids = null):void
         {
             $limit = 100;
             $total = $limit;
@@ -293,16 +293,26 @@
             while ($limit <= $total) {
                 $apiData = $this->getNomenclatures($limit, $updatedAt, $nmID);
 
-                if (is_null($apiData)) break;
+                /*
+                Example of response:
+                {
+                    "cards": [],
+                    "cursor": {
+                        "nmID": 0,
+                        "total": 0
+                    }
+                }
+                */
+                if (is_null($apiData) || empty($apiData->cards) || !property_exists($apiData->cursor, 'updatedAt')) break;
 
                 $total = $apiData->cursor->total;
                 $updatedAt = $apiData->cursor->updatedAt;
                 $nmID = $apiData->cursor->nmID;
 
                 foreach ($apiData->cards as $apiCard) {
-                    if ($product_code_ids) {
-                        foreach ($product_code_ids as $product_code_id) {
-                            $product = Product::where('id', $product_code_id)->where('barcode', $apiCard->sizes[0]->skus[0])->first();
+                    if ($product_ids) {
+                        foreach ($product_ids as $product_id) {
+                            $product = Product::where('id', $product_id)->where('barcode', $apiCard->sizes[0]->skus[0])->first();
 
                             if (is_null($product)) continue;
 

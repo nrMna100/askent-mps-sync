@@ -200,7 +200,7 @@
             return false;
         }
 
-        public function importCodesFromMps(?array $product_code_ids):void
+        public function importCodesFromMps(?array $product_ids = null):void
         {
             $page_token = null;
             do {
@@ -211,9 +211,9 @@
                 $page_token = property_exists($apiData->result->paging, 'nextPageToken') ? $apiData->result->paging->nextPageToken : null;
 
                 foreach ($apiData->result->offerMappings as $apiCard) {
-                    if ($product_code_ids) {
-                        foreach ($product_code_ids as $product_code_id) {
-                            $product = Product::where('id', $product_code_id)->where('barcode', $apiCard->offer->barcodes[0] ?? null)->first();
+                    if ($product_ids) {
+                        foreach ($product_ids as $product_id) {
+                            $product = Product::where('id', $product_id)->where('barcode', $apiCard->offer->barcodes[0] ?? null)->first();
 
                             if (is_null($product)) continue;
 

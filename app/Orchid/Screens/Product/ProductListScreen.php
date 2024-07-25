@@ -21,6 +21,7 @@ use App\Orchid\Filters\Product\WbArticleFilter;
 use App\Orchid\Filters\Product\YandexArticleFilter;
 use App\Orchid\Layouts\Product\ProductSelection;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Orchid\Screen\Action;
 use Orchid\Screen\Actions\Button;
@@ -32,6 +33,7 @@ use Orchid\Screen\Fields\Input;
 use Orchid\Screen\Fields\Switcher;
 use Orchid\Screen\Screen;
 use Orchid\Screen\TD;
+use Orchid\Support\Color;
 use Orchid\Support\Facades\Alert;
 use Orchid\Support\Facades\Layout;
 use Orchid\Support\Facades\Toast;
@@ -143,7 +145,7 @@ class ProductListScreen extends Screen
 									<tr>
 										<td>article</td>
 										<td>Артикул (строка)</td>
-										<td>Нет</td>
+										<td>Да</td>
 									</tr>
                                     <tr>
 										<td>count</td>
@@ -380,7 +382,10 @@ class ProductListScreen extends Screen
                     ->render(function ($product) {
                         $list = [Button::make('Вкл/Выкл товар')
                             ->icon('power')
-                            ->method('changeProductAvailability', ['id' => $product->id])
+                            ->method('changeProductAvailability')
+                            ->parameters([
+                                'id' => $product->id
+                            ])
                             ->rawClick()];
 
                         if ($product->mp_available) {
@@ -530,6 +535,9 @@ class ProductListScreen extends Screen
             if (in_array('article', $headers) === false) {
                 Alert::error('В файле не найдена колонка с артикулом товара - "article"');
             }
+            if (in_array('barcode', $headers) === false) {
+                Alert::error('В файле не найдена колонка с артикулом количество - "barcode"');
+            }
             if (in_array('count', $headers) === false) {
                 Alert::error('В файле не найдена колонка с артикулом количество - "count"');
             }
@@ -548,7 +556,7 @@ class ProductListScreen extends Screen
                 $image_index            = array_search('image', $headers);
 
                 foreach ($rows as $row) {
-                    if ( ($article_index === false || !$row[$article_index]) || ($count_index === false || !$row[$count_index]) ) {
+                    if ( ($article_index === false || !$row[$article_index]) || ($count_index === false || !$row[$count_index]) || ($barcode_index === false || !$row[$barcode_index]) ) {
                         $skipped++;
                     }
                     else {
@@ -580,6 +588,7 @@ class ProductListScreen extends Screen
                         if ($mp_available) $product->mp_available = $mp_available;
                         if ($image)        $product->image = $image;
                         $product->save();
+                        $product_ids[] = $product->id;
 
                         if (!ProductCode::find($product->id)) ProductCode::create(['product_id' => $product->id]);
 
@@ -589,12 +598,63 @@ class ProductListScreen extends Screen
             }
 
             if ($skipped) {
-                Alert::error("Пропущено товаров - {$skipped}. Отсутствуют обязательный параметр - barcode или count");
+                Alert::error("Пропущено товаров - {$skipped}. Отсутствуют обязательный параметр - article, count или barcode");
             }
             if ($processed) {
                 Toast::success("Импорт таблицы успешно завершён. Обработано товаров - {$processed}");
-                ProductCodeListScreen::importProductCodes($product_ids);
+                $this->importProductCodes($product_ids);
             }
+        }
+    }
+
+    public function importProductCodes(?array $product_ids = null): void
+    {
+        $success_messages = [];
+        $error_messages = [];
+
+        foreach (OrderSource::all() as $source) {
+            if ($source->name === 'WildBerries') {
+                try {
+                    $helper = new WildberriesHelper($source->token);
+                    $helper->importCodesFromMps($product_ids);
+                    $success_messages[] = "Коды успешно импортированы с WB";
+                } catch (\Throwable $e) {
+                    Log::error(CommonHelper::write_error($e));
+                    $error_messages[] = "Не удалось импортировать коды с WB";
+                }
+            }
+
+            if ($source->name === 'Ozon') {
+                try {
+                    $helper = new OzonHelper($source->token, $source->login);
+                    $helper->importCodesFromMps($product_ids);
+                    $success_messages[] = "Коды успешно импортированы с OZON";
+                } catch (\Throwable $e) {
+                    Log::error(CommonHelper::write_error($e));
+                    $error_messages[] = "Не удалось импортировать коды с OZON";
+                }
+            }
+
+            if ($source->name === 'Яндекс.Маркет') {
+                try {
+                    $helper = new YandexMarketHelper($source->token, $source->login);
+                    $helper->importCodesFromMps($product_ids);
+                    $success_messages[] = "Коды успешно импортированы с YANDEX";
+                } catch (\Throwable $e) {
+                    Log::error(CommonHelper::write_error($e));
+                    $error_messages[] = "Не удалось импортировать коды с YANDEX";
+                }
+            }
+        }
+
+        if (empty($error_messages)) {
+            Alert::success("Коды успешно импортированы");
+        } else if (empty($success_messages)) {
+            Alert::error("Не удалось импортировать коды");
+        } else {
+            Alert::view('alerts.linebreak', Color::WARNING(), [
+                'messages' => array_merge($success_messages, $error_messages)
+            ]);
         }
     }
 
@@ -813,8 +873,8 @@ class ProductListScreen extends Screen
         }
     }
 
-    public function changeProductAvailability(int $id):void {
-       $product = Product::find($id);
+    public function changeProductAvailability(Request $request):void {
+       $product = Product::find($request->id);
 
        if ($product->mp_available) {
            $product->fill(['mp_available' => 0])->save();

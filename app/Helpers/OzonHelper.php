@@ -106,7 +106,7 @@
             return $productCode->ozon_article && $productCode->ozon_id;
         }
 
-        public function importCodesFromMps(?array $product_code_ids):void
+        public function importCodesFromMps(?array $product_ids = null):void
         {
             $limit = 1000;
             $total = $limit;
@@ -121,9 +121,9 @@
                 $lastId = $apiData->last_id;
 
                 foreach ($apiData->result as $apiCard) {
-                    if ($product_code_ids) {
-                        foreach ($product_code_ids as $product_code_id) {
-                            $product = Product::where('id', $product_code_id)->where('barcode', $apiCard->barcode)->first();
+                    if ($product_ids) {
+                        foreach ($product_ids as $product_id) {
+                            $product = Product::where('id', $product_id)->where('barcode', $apiCard->barcode)->first();
 
                             if (is_null($product)) continue;
 

@@ -3,7 +3,10 @@
 namespace App\Console\Commands;
 
 use App\Helpers\CommonHelper;
-use App\Models\ProductCode;
+use App\Helpers\OzonHelper;
+use App\Helpers\WildberriesHelper;
+use App\Helpers\YandexMarketHelper;
+use App\Models\OrderSource;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
@@ -30,28 +33,39 @@ class ImportCodesFromMps extends Command
     {
         $has_errors = false;
 
-        try {
-            ProductCode::importCodesFromWb();
-        } catch (\Throwable $e) {
-            Log::error(CommonHelper::write_error($e));
-            $this->error('WB codes import has failed');
-            $has_errors = true;
-        }
+        foreach (OrderSource::all() as $source) {
+            if ($source->name === 'WildBerries') {
+                try {
+                    $helper = new WildberriesHelper($source->token);
+                    $helper->importCodesFromMps();
+                } catch (\Throwable $e) {
+                    Log::error(CommonHelper::write_error($e));
+                    $this->error('WB codes import has failed');
+                    $has_errors = true;
+                }
+            }
 
-        try {
-            ProductCode::importCodesFromOzon();
-        } catch (\Throwable $e) {
-            Log::error(CommonHelper::write_error($e));
-            $this->error('OZON codes import has failed');
-            $has_errors = true;
-        }
+            if ($source->name === 'Ozon') {
+                try {
+                    $helper = new OzonHelper($source->token, $source->login);
+                    $helper->importCodesFromMps();
+                } catch (\Throwable $e) {
+                    Log::error(CommonHelper::write_error($e));
+                    $this->error('OZON codes import has failed');
+                    $has_errors = true;
+                }
+            }
 
-        try {
-            ProductCode::importCodesFromYandex();
-        } catch (\Throwable $e) {
-            Log::error(CommonHelper::write_error($e));
-            $this->error('YANDEX codes import has failed');
-            $has_errors = true;
+            if ($source->name === 'Яндекс.Маркет') {
+                try {
+                    $helper = new YandexMarketHelper($source->token, $source->login);
+                    $helper->importCodesFromMps();
+                } catch (\Throwable $e) {
+                    Log::error(CommonHelper::write_error($e));
+                    $this->error('YANDEX codes import has failed');
+                    $has_errors = true;
+                }
+            }
         }
 
         if ( !$has_errors )

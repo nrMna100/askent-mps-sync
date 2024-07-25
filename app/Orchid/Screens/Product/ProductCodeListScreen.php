@@ -3,6 +3,10 @@
 namespace App\Orchid\Screens\Product;
 
 use App\Helpers\CommonHelper;
+use App\Helpers\OzonHelper;
+use App\Helpers\WildberriesHelper;
+use App\Helpers\YandexMarketHelper;
+use App\Models\OrderSource;
 use App\Models\ProductCode;
 use App\Orchid\Filters\Product\ProductCode\OzonArticleFilter;
 use App\Orchid\Filters\Product\Common\ProductArticleFilter;
@@ -82,7 +86,6 @@ class ProductCodeListScreen extends Screen
                     Button::make('Импортировать коды')
                         ->icon('cloud-download')
                         ->method('importProductCodes')
-                        ->rawClick(),
                 ])
         ];
     }
@@ -173,14 +176,21 @@ class ProductCodeListScreen extends Screen
                                     ]),
                                 Button::make('Импортировать коды')
                                     ->icon('cloud-download')
-                                    ->method('importProductCodes', [$product_code->id])
-                                    ->rawClick()
+                                    ->method('importProductCodes')
+                                    ->parameters([
+                                        "product_ids" => [$product_code->product_id]
+                                    ])
                             ]);
                     })
                     ->width(150)
                     ->align(TD::ALIGN_RIGHT),
             ])
         ];
+    }
+
+    public function test(Request $request):void
+    {
+        Alert::success($request->num);
     }
 
     public function asyncGetCodes(Request $request):array
@@ -214,33 +224,44 @@ class ProductCodeListScreen extends Screen
             Alert::success('Коды успешно изменены');
         }
     }
-    public static function importProductCodes(?array $product_code_ids = null): void
+    public function importProductCodes(Request $request): void
     {
         $success_messages = [];
         $error_messages = [];
 
-        try {
-            ProductCode::importCodesFromWb($product_code_ids);
-            $success_messages[] = "Коды успешно импортированы с WB";
-        } catch (\Throwable $e) {
-            Log::error(CommonHelper::write_error($e));
-            $error_messages[] = "Не удалось импортировать коды с WB";
-        }
+        foreach (OrderSource::all() as $source) {
+            if ($source->name === 'WildBerries') {
+                try {
+                    $helper = new WildberriesHelper($source->token);
+                    $helper->importCodesFromMps($request->product_ids);
+                    $success_messages[] = "Коды успешно импортированы с WB";
+                } catch (\Throwable $e) {
+                    Log::error(CommonHelper::write_error($e));
+                    $error_messages[] = "Не удалось импортировать коды с WB";
+                }
+            }
 
-        try {
-            ProductCode::importCodesFromOzon($product_code_ids);
-            $success_messages[] = "Коды успешно импортированы с OZON";
-        } catch (\Throwable $e) {
-            Log::error(CommonHelper::write_error($e));
-            $error_messages[] = "Не удалось импортировать коды с OZON";
-        }
+            if ($source->name === 'Ozon') {
+                try {
+                    $helper = new OzonHelper($source->token, $source->login);
+                    $helper->importCodesFromMps($request->product_ids);
+                    $success_messages[] = "Коды успешно импортированы с OZON";
+                } catch (\Throwable $e) {
+                    Log::error(CommonHelper::write_error($e));
+                    $error_messages[] = "Не удалось импортировать коды с OZON";
+                }
+            }
 
-        try {
-            ProductCode::importCodesFromYandex($product_code_ids);
-            $success_messages[] = "Коды успешно импортированы с YANDEX";
-        } catch (\Throwable $e) {
-            Log::error(CommonHelper::write_error($e));
-            $error_messages[] ="Не удалось импортировать коды с YANDEX";
+            if ($source->name === 'Яндекс.Маркет') {
+                try {
+                    $helper = new YandexMarketHelper($source->token, $source->login);
+                    $helper->importCodesFromMps($request->product_ids);
+                    $success_messages[] = "Коды успешно импортированы с YANDEX";
+                } catch (\Throwable $e) {
+                    Log::error(CommonHelper::write_error($e));
+                    $error_messages[] = "Не удалось импортировать коды с YANDEX";
+                }
+            }
         }
 
         if (empty($error_messages)) {
