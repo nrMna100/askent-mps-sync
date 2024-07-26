@@ -91,12 +91,11 @@
                     if (is_null($product_codes)) continue;
 
                     $product = Product::find($product_codes->product_id);
-                    if (is_null($product) || !$this->productIsAvailable($product)) continue;
+                    if (is_null($product)) continue;
 
                     $product_stocks = ProductStock::where('product_id', $product->id)->first();
                     if (is_null($product_stocks)) continue;
 
-                    $product_fbs_stocks = $product_stocks->ozon_fbs ?? 0;
                     $apiCardStocks = [];
 
                     foreach ($apiCard->stocks as $stocks) {
@@ -108,8 +107,21 @@
                         }
                     }
 
+                    if ($product_stocks->ozon_fbo !== $apiCardStocks["fbo_present"]) {
+                        ProductChange::create([
+                            'source' => 'Ozon',
+                            'product_id' => $product->id,
+                            'description' => 'FBO склад',
+                            'context' => "{$product_stocks->ozon_fbo} ➞ {$apiCardStocks["fbo_present"]}",
+                        ]);
+                    }
+
                     $product_stocks->ozon_fbo = $apiCardStocks["fbo_present"];
                     $product_stocks->save();
+
+                    if (!$this->productIsAvailable($product)) continue;
+
+                    $product_fbs_stocks = $product_stocks->ozon_fbs ?? 0;
 
                     if ($product_stocks->ozon_fbs_reserved !== $apiCardStocks["fbs_reserved"]) {
                         ProductChange::create([

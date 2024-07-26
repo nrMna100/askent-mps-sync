@@ -391,7 +391,7 @@
                         $product_id = ProductCode::where('wb_id', $stock->nmId)->first()?->product_id;
                         $product = Product::find($product_id);
 
-                        if (is_null($product) || !$this->productIsAvailable($product)) continue;
+                        if (is_null($product)) continue;
 
                         $product_stocks = ProductStock::where('product_id', $product_id)->firstOrNew();
 
