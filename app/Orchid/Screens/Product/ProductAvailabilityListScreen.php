@@ -155,9 +155,9 @@ class ProductAvailabilityListScreen extends Screen
 
         if($product_availability) {
             $product_availability->update($request->availability);
-            Alert::success('Не удалось изменить доступность товара');
-        } else {
             Alert::success('Доступность товара успешно изменена');
+        } else {
+            Alert::error('Не удалось изменить доступность товара');
         }
 
     }
