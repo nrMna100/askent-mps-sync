@@ -159,6 +159,5 @@ class ProductAvailabilityListScreen extends Screen
         } else {
             Alert::error('Не удалось изменить доступность товара');
         }
-
     }
 }
