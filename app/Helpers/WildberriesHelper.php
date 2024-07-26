@@ -67,7 +67,7 @@
 
             foreach ($apiData as $apiCard) {
                 $product = ProductCode::where('wb_id', $apiCard->nmID)->first()?->product();
-                if (is_null($product) || !$product->mp_available) continue;
+                if (is_null($product)) continue;
 
                 $old_price = $apiCard->sizes[0]->price;
                 $price = $apiCard->sizes[0]->discountedPrice;
@@ -295,7 +295,7 @@
 
         public function exportStocksToMps (Product $product, ProductStock $productStock): void
         {
-            if ($this->productExists($product) && $product->count !== $productStock->wb_fbs) {
+            if ($this->productIsAvailable($product) && $this->productExists($product) && $product->count !== $productStock->wb_fbs) {
                 if ($this->setCount($product->codes()->wb_barcode, $product->count)) {
                     ProductChange::create([
                         'source' => 'CRM',
@@ -312,6 +312,11 @@
         public function productExists(Product $product):bool
         {
             return $product->codes()->wb_barcode && $product->codes()->wb_id;
+        }
+
+        public function productIsAvailable(Product $product):bool
+        {
+            return $product->availability()->wb;
         }
 
         public function importCodesFromMps(?array $product_ids = null):void
@@ -386,35 +391,35 @@
                         $product_id = ProductCode::where('wb_id', $stock->nmId)->first()?->product_id;
                         $product = Product::find($product_id);
 
-                        if ($product && $product->mp_available) {
-                            $product_stocks = ProductStock::where('product_id', $product_id)->firstOrNew();
+                        if (is_null($product) || !$this->productIsAvailable($product)) continue;
 
-                            if (!isset($product_stocks->wb_fbo['lastChangeDate'])
-                                || Carbon::parse($stock->lastChangeDate) > Carbon::parse($product_stocks->wb_fbo['lastChangeDate'])
-                            ) {
-                                $current_quantity = $product_stocks->wb_fbo['quantityFull'] ?? 0;
-                                $product_stocks->product_id = $product_id;
-                                $product_stocks->wb_fbo = [
-                                    'warehouseName'     => $stock->warehouseName,
-                                    'supplierArticle'   => $stock->supplierArticle,
-                                    'quantity'          => $stock->quantity,
-                                    'quantityFull'      => $stock->quantityFull,
-                                    'inWayToClient'     => $stock->inWayToClient,
-                                    'inWayFromClient'   => $stock->inWayFromClient,
-                                    'Price'             => $stock->Price,
-                                    'Discount'          => $stock->Discount,
-                                    'lastChangeDate'    => $stock->lastChangeDate
-                                ];
-                                $product_stocks->save();
+                        $product_stocks = ProductStock::where('product_id', $product_id)->firstOrNew();
 
-                                if ($current_quantity != $stock->quantityFull) {
-                                    ProductChange::create([
-                                        'source' => 'WildBerries',
-                                        'product_id' => $product_id,
-                                        'description' => 'FBO склад',
-                                        'context' => "{$current_quantity} ➞ {$stock->quantity}",
-                                    ]);
-                                }
+                        if (!isset($product_stocks->wb_fbo['lastChangeDate'])
+                            || Carbon::parse($stock->lastChangeDate) > Carbon::parse($product_stocks->wb_fbo['lastChangeDate'])
+                        ) {
+                            $current_quantity = $product_stocks->wb_fbo['quantityFull'] ?? 0;
+                            $product_stocks->product_id = $product_id;
+                            $product_stocks->wb_fbo = [
+                                'warehouseName'     => $stock->warehouseName,
+                                'supplierArticle'   => $stock->supplierArticle,
+                                'quantity'          => $stock->quantity,
+                                'quantityFull'      => $stock->quantityFull,
+                                'inWayToClient'     => $stock->inWayToClient,
+                                'inWayFromClient'   => $stock->inWayFromClient,
+                                'Price'             => $stock->Price,
+                                'Discount'          => $stock->Discount,
+                                'lastChangeDate'    => $stock->lastChangeDate
+                            ];
+                            $product_stocks->save();
+
+                            if ($current_quantity != $stock->quantityFull) {
+                                ProductChange::create([
+                                    'source' => 'WildBerries',
+                                    'product_id' => $product_id,
+                                    'description' => 'FBO склад',
+                                    'context' => "{$current_quantity} ➞ {$stock->quantity}",
+                                ]);
                             }
                         }
                     }
@@ -453,7 +458,7 @@
                                 if (is_null($product_code)) continue;
 
                                 $product = Product::find($product_code->product_id);
-                                if (is_null($product) || !$product->mp_available) continue;
+                                if (is_null($product) || !$this->productIsAvailable($product)) continue;
 
                                 $product_stocks = ProductStock::where('product_id', $product->id)->firstOrNew();
 

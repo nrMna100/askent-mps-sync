@@ -9,8 +9,8 @@ use App\Helpers\WildberriesHelper;
 use App\Helpers\YandexMarketHelper;
 use App\Models\OrderSource;
 use App\Models\Product;
-use App\Models\ProductChange;
 use App\Models\ProductStock;
+use App\Orchid\Screens\Product\ProductAvailabilityListScreen;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
@@ -46,7 +46,7 @@ class ExportStocksToMps extends Command
 
             $product = Product::find($productStock->product_id);
 
-            if (!$product->mp_available) continue;
+            if (is_null($product) || $product->availability()->isCompletelyTurnedOff()) continue;
 
             foreach (OrderSource::all() as $source) {
                 if ($source->name === 'WildBerries') {

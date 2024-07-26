@@ -67,7 +67,7 @@
 
                     foreach ($apiData as $apiCard) {
                         $product = ProductCode::where('yandex_sku', $apiCard->shopSku)->first()?->product();
-                        if (is_null($product) || !$product->mp_available) continue;
+                        if (is_null($product) || !$this->productIsAvailable($product)) continue;
 
                         $stocks = ProductStock::where('product_id', $product->id)->first();
                         if (is_null($stocks)) continue;
@@ -145,7 +145,7 @@
 
                     foreach ($apiData as $apiCard) {
                         $product = ProductCode::where('yandex_sku', $apiCard->shopSku)->first()?->product();
-                        if (is_null($product) || !$product->mp_available) continue;
+                        if (is_null($product)) continue;
 
                         $product_prices = ProductPrice::where('product_id', $product->id)->firstOrNew();
                         $product_prices
@@ -236,9 +236,14 @@
             return $product->codes()->yandex_barcode && $product->codes()->yandex_sku;
         }
 
+        public function productIsAvailable(Product $product):bool
+        {
+            return $product->availability()->yandex;
+        }
+
         public function exportStocksToMps (Product $product, ProductStock $productStock): void
         {
-            if ($this->productExists($product) && $product->count !== $productStock->yandex_market_fbs) {
+            if ($this->productIsAvailable($product) && $this->productExists($product) && $product->count !== $productStock->yandex_market_fbs) {
                 if ($this->setCount($product->codes()->yandex_sku, $product->count)) {
                     ProductChange::create([
                         'source' => 'CRM',

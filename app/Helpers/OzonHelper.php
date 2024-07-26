@@ -91,7 +91,7 @@
                     if (is_null($product_codes)) continue;
 
                     $product = Product::find($product_codes->product_id);
-                    if (is_null($product) || !$product->mp_available) continue;
+                    if (is_null($product) || !$this->productIsAvailable($product)) continue;
 
                     $product_stocks = ProductStock::where('product_id', $product->id)->first();
                     if (is_null($product_stocks)) continue;
@@ -159,7 +159,7 @@
 
             foreach ($apiData as $apiCard) {
                 $product = ProductCode::where('ozon_article', $apiCard->offer_id)->first()?->product();
-                if (is_null($product) || !$product->mp_available) continue;
+                if (is_null($product)) continue;
 
                 $old_price = $apiCard->price;
                 $price = strlen($apiCard->marketing_price) ? $apiCard->marketing_price : $apiCard->old_price;
@@ -215,9 +215,14 @@
             return $product->codes()->ozon_article && $product->codes()->ozon_id;
         }
 
+        public function productIsAvailable(Product $product):bool
+        {
+            return $product->availability()->ozon;
+        }
+
         public function exportStocksToMps (Product $product, ProductStock $productStock): void
         {
-            if ($this->productExists($product) && $product->count !== $productStock->ozon_fbs) {
+            if ($this->productIsAvailable($product) && $this->productExists($product) && $product->count !== $productStock->ozon_fbs) {
                 if ($this->setCount($product->codes()->ozon_article, (int)$product->codes()->ozon_id, $product->count)) {
                     ProductChange::create([
                         'source' => 'CRM',

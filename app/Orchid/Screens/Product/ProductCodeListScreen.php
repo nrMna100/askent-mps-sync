@@ -187,12 +187,6 @@ class ProductCodeListScreen extends Screen
             ])
         ];
     }
-
-    public function test(Request $request):void
-    {
-        Alert::success($request->num);
-    }
-
     public function asyncGetCodes(Request $request):array
     {
         $product_codes = ProductCode::find($request->id);

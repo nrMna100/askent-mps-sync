@@ -10,6 +10,7 @@ use App\Helpers\WildberriesHelper;
 use App\Helpers\YandexMarketHelper;
 use App\Models\OrderSource;
 use App\Models\Product;
+use App\Models\ProductAvailability;
 use App\Models\ProductCode;
 use App\Models\ProductPrice;
 use App\Models\ProductStock;
@@ -28,7 +29,6 @@ use Orchid\Screen\Actions\Button;
 use Orchid\Screen\Actions\DropDown;
 use Orchid\Screen\Actions\Link;
 use Orchid\Screen\Actions\ModalToggle;
-use Orchid\Screen\Components\Cells\Boolean;
 use Orchid\Screen\Fields\Input;
 use Orchid\Screen\Screen;
 use Orchid\Screen\TD;
@@ -80,6 +80,9 @@ class ProductListScreen extends Screen
     public function commandBar(): iterable
     {
         return [
+            Link::make('Доступность товаров')
+                ->icon('arrow-left-right')
+                ->route('platform.products.product_availability'),
             Link::make('Сопоставление кодов')
                 ->icon('arrow-left-right')
                 ->route('platform.products.product_codes'),
@@ -192,11 +195,6 @@ class ProductListScreen extends Screen
 										<td>Нет</td>
 									</tr>
 									<tr>
-										<td>mp_available</td>
-										<td>Доступность (0, 1)</td>
-										<td>Нет</td>
-									</tr>
-									<tr>
 										<td>image</td>
 										<td>Картинка (строка)</td>
 										<td>Нет</td>
@@ -302,10 +300,6 @@ class ProductListScreen extends Screen
                 ->withoutCloseButton(),
             ProductSelection::class,
             Layout::table('products', [
-                TD::make('mp_available', 'Доступность')
-                    ->usingComponent(Boolean::class)
-                    ->width(100)
-                    ->defaultHidden(),
                 TD::make('image', 'Картинка')
                     ->render(function ($product) {
                         if ($product->image && $product->image !== 'NULL') {
@@ -370,34 +364,24 @@ class ProductListScreen extends Screen
                     ->defaultHidden(),
                 TD::make('actions', 'Действия')
                     ->render(function ($product) {
-                        $list = [Button::make('Вкл/Выкл товар')
-                            ->icon('power')
-                            ->method('changeProductAvailability')
-                            ->parameters([
-                                'id' => $product->id
-                            ])
-                            ->rawClick()];
-
-                        if ($product->mp_available) {
-                            $list[] = ModalToggle::make('Управление ценами')
-                                ->icon('cash')
-                                ->modal('PriceManageModal')
-                                ->parameters([
-                                    'id' => $product->id
-                                ])
-                                ->method('managePrice');
-                            $list[] = ModalToggle::make('Управление остатками')
-                                ->icon('file-earmark-binary')
-                                ->modal('StockManageModal')
-                                ->parameters([
-                                    'id' => $product->id
-                                ])
-                                ->method('manageStock');
-                        }
-
                         return DropDown::make()
                             ->icon('three-dots-vertical')
-                            ->list($list);
+                            ->list([
+                                ModalToggle::make('Управление ценами')
+                                    ->icon('cash')
+                                    ->modal('PriceManageModal')
+                                    ->parameters([
+                                        'id' => $product->id
+                                    ])
+                                    ->method('managePrice'),
+                                ModalToggle::make('Управление остатками')
+                                    ->icon('file-earmark-binary')
+                                    ->modal('StockManageModal')
+                                    ->parameters([
+                                        'id' => $product->id
+                                    ])
+                                    ->method('manageStock')
+                            ]);
                     })
                     ->width('100px')
                     ->align(TD::ALIGN_RIGHT),
@@ -470,10 +454,9 @@ class ProductListScreen extends Screen
             $sheet->setCellValue('H1', 'price');
             $sheet->setCellValue('I1', 'min_price');
             $sheet->setCellValue('J1', 'discount');
-            $sheet->setCellValue('K1', 'mp_available');
-            $sheet->setCellValue('L1', 'image');
-            $sheet->setCellValue('M1', 'ozon_fbo');
-            $sheet->setCellValue('N1', 'wb_fbo');
+            $sheet->setCellValue('K1', 'image');
+            $sheet->setCellValue('L1', 'ozon_fbo');
+            $sheet->setCellValue('M1', 'wb_fbo');
 
             $row = 2;
             foreach ($products as $product) {
@@ -489,10 +472,9 @@ class ProductListScreen extends Screen
                 $sheet->setCellValue("H{$row}", $product->price);
                 $sheet->setCellValue("I{$row}", $product->min_price);
                 $sheet->setCellValue("J{$row}", $product->discount);
-                $sheet->setCellValue("K{$row}", $product->mp_available);
-                $sheet->setCellValue("L{$row}", $product->image);
-                $sheet->setCellValue("M{$row}", $product_stocks ? $product_stocks->ozon_fbo : 0);
-                $sheet->setCellValue("N{$row}", $product_stocks ? ($product_stocks->wb_fbo['quantity'] ?? 0 ) : 0);
+                $sheet->setCellValue("K{$row}", $product->image);
+                $sheet->setCellValue("L{$row}", $product_stocks ? $product_stocks->ozon_fbo : 0);
+                $sheet->setCellValue("M{$row}", $product_stocks ? ($product_stocks->wb_fbo['quantity'] ?? 0 ) : 0);
 
                 $row++;
             }
@@ -546,7 +528,6 @@ class ProductListScreen extends Screen
                 $price_index            = array_search('price', $headers);
                 $min_price_index        = array_search('min_price', $headers);
                 $discount_index         = array_search('discount', $headers);
-                $mp_available_index     = array_search('mp_available', $headers);
                 $image_index            = array_search('image', $headers);
 
                 foreach ($rows as $row) {
@@ -564,7 +545,6 @@ class ProductListScreen extends Screen
                         $price          = $this->processCellValue($row, $price_index, 2);
                         $min_price      = $this->processCellValue($row, $min_price_index, 2);
                         $discount       = $this->processCellValue($row, $discount_index, 2);
-                        $mp_available   = (boolean)$this->processCellValue($row, $mp_available_index, 1);
                         $image          = $this->processCellValue($row, $image_index,5);
 
                         $product = Product::where('article', $article)->firstOrNew();
@@ -579,12 +559,12 @@ class ProductListScreen extends Screen
                         if ($price)        $product->price = $price;
                         if ($min_price)    $product->min_price = $min_price;
                         if ($discount)     $product->discount = $discount;
-                        if ($mp_available) $product->mp_available = $mp_available;
                         if ($image)        $product->image = $image;
                         $product->save();
                         $product_ids[] = $product->id;
 
                         if (!ProductCode::find($product->id)) ProductCode::create(['product_id' => $product->id]);
+                        if (!ProductAvailability::find($product->id)) ProductAvailability::create(['product_id' => $product->id]);
 
                         $processed++;
                     }
@@ -864,16 +844,6 @@ class ProductListScreen extends Screen
         }
         if ($yandex_update === 'Да') {
             Toast::success('Остаток в Yandex.Market обновлён');
-        }
-    }
-
-    public function changeProductAvailability(Request $request):void {
-        $product = Product::find($request->id);
-
-        if ($product->mp_available) {
-            $product->fill(['mp_available' => 0])->save();
-        } else {
-            $product->fill(['mp_available' => 1])->save();
         }
     }
 

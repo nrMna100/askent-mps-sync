@@ -27,7 +27,6 @@ class Product extends Model
         'count',
         'min_price',
         'discount',
-        'mp_available',
         'image'
     ];
 
@@ -88,6 +87,16 @@ class Product extends Model
     public function stocks(): Model
     {
         return $this->hasOne(ProductStock::class, 'product_id', 'id')->first();
+    }
+
+    /**
+     * Return product availability
+     *
+     * @return Model
+     */
+    public function availability(): Model
+    {
+        return $this->hasOne(ProductAvailability::class, 'product_id', 'id')->first();
     }
 
     /**
