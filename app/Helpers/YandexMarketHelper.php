@@ -38,7 +38,7 @@
         public function getOrders(string $from_date = null):?array
         {
             /* https://yandex.ru/dev/market/partner-api/doc/ru/reference/orders/getOrders */
-            $from = $from_date ?? Carbon::now()->subMinutes(10)->format('d-m-Y');
+            $from = $from_date ?? Carbon::now()->subDay()->format('d-m-Y');
             $client = new Client();
             $headers = [
                 'Authorization' => $this->token,

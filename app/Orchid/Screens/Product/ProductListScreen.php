@@ -274,6 +274,12 @@ class ProductListScreen extends Screen
                 ->withoutCloseButton(),
             Layout::modal('StockManageModal', [
                 Layout::rows([
+                    Input::make('product.count')
+                        ->title('Кол-во')
+                        ->type('number')
+                        ->min(0)
+                        ->max(999999)
+                        ->step(1),
                     Input::make('product.ozon_fbs')
                         ->title('Ozon (FBS)')
                         ->type('number')
@@ -422,8 +428,10 @@ class ProductListScreen extends Screen
     public function asyncGetProductStocks(string $id):array
     {
         $stock = Product::find($id)->stocks();
+        $product = Product::find($id);
         return [
             'product' => [
+                'count'             => (int)$product->count,
                 'ozon_fbs'          => (int)$stock?->ozon_fbs,
                 'wb_fbs'            => (int)$stock?->wb_fbs,
                 'yandex_market_fbs' => (int)$stock?->yandex_market_fbs,
@@ -660,7 +668,7 @@ class ProductListScreen extends Screen
 
         // Если указан Ozon id и передана любая цена
         if (
-            $product->code()?->ozon_id
+            $product->codes()?->ozon_id
             && (isset($request->product['ozon_price']) || isset($request->product['ozon_old_price']))
         ) {
             // Если цена не равна null и изменилась
@@ -672,7 +680,7 @@ class ProductListScreen extends Screen
                 if ($ozon) {
                     $ozon_helper = new OzonHelper($ozon->token, $ozon->login);
                     $status = $ozon_helper->setPrice(
-                        (int)$product->code()->ozon_id,
+                        (int)$product->codes()->ozon_id,
                         (string)$request->product['ozon_price'],
                         (string)$request->product['ozon_old_price']
                     );
@@ -683,7 +691,7 @@ class ProductListScreen extends Screen
         }
         // Если указан Wb sku и передана любая цена
         if (
-            $product->code()?->wb_id
+            $product->codes()?->wb_id
             && (isset($request->product['wb_price']) || isset($request->product['wb_discount']))
         ) {
             // Если цена не равна null и изменилась
@@ -696,7 +704,7 @@ class ProductListScreen extends Screen
                 if ($wb) {
                     $wb_helper = new WildberriesHelper($wb->token);
                     $status = $wb_helper->setPrice(
-                        (int)$product->code()->wb_id,
+                        (int)$product->codes()->wb_id,
                         (int)$request->product['wb_price'],
                         (int)$request->product['wb_discount']
                     );
@@ -706,7 +714,7 @@ class ProductListScreen extends Screen
         }
         // Если указан Yandex sku и передана любая цена
         if (
-            $product->code()?->yandex_sku
+            $product->codes()?->yandex_sku
             && (isset($request->product['ya_market_price']) || isset($request->product['ya_market_discount']))
         ) {
             // Если цена не равна null и изменилась
@@ -718,7 +726,7 @@ class ProductListScreen extends Screen
                 if ($yandex) {
                     $yandex_helper = new YandexMarketHelper($yandex->token, $yandex->login);
                     $data = [
-                        'offerId' => $product->code()?->yandex_sku,
+                        'offerId' => $product->codes()?->yandex_sku,
                         'price' => [
                             'value'         => (int)$request->product['ya_market_price'],
                             'currencyId'    => 'RUR'
@@ -756,21 +764,32 @@ class ProductListScreen extends Screen
         $product = Product::find($request->id);
         $stock = ProductStock::where('product_id', $request->id)->firstOrNew();
         $current_stock = (object)[
-            'ozon_fbs'          => $stock->ozon_fbs,
-            'wb_fbs'            => $stock->wb_fbs,
-            'yandex_market_fbs' => $stock->yandex_market_fbs,
+            'ozon_fbs'          => (int)$stock->ozon_fbs,
+            'wb_fbs'            => (int)$stock->wb_fbs,
+            'yandex_market_fbs' => (int)$stock->yandex_market_fbs,
         ];
-        $stock->fill($request->product);
         $stock->product_id = $request->id;
-        $stock->save();
 
         $ozon_update    = 'Нет';
         $wb_update      = 'Нет';
         $yandex_update  = 'Нет';
 
+        // Если передан остаток
+        if ( isset($request->product['count'])) {
+            // Если остаток не равен null и изменился
+            if (
+                $request->product['count'] != null
+                && $product != $request->product['count']
+            ) {
+                $product->update([
+                    'count' => (int)$request->product['count']
+                ]);
+            }
+        }
+
         // Если указан Ozon id и передан остаток
         if (
-            $product->code()?->ozon_id
+            $product->codes()?->ozon_id
             && (isset($request->product['ozon_fbs']))
         ) {
             // Если остаток не равен null и изменился
@@ -782,11 +801,14 @@ class ProductListScreen extends Screen
                 if ($ozon) {
                     $ozon_helper = new OzonHelper($ozon->token, $ozon->login);
                     $status = $ozon_helper->setCount(
-                        $product->code()->ozon_barcode,
-                        (int)$product->code()->ozon_id,
+                        $product->codes()->ozon_article,
+                        (int)$product->codes()->ozon_id,
                         (int)$request->product['ozon_fbs']
                     );
-                    if ($status) $ozon_update = 'Да';
+                    if ($status)  {
+                        $ozon_update = 'Да';
+                        $stock->ozon_fbs = (int)$request->product['ozon_fbs'];
+                    }
                 }
             }
 
@@ -808,14 +830,17 @@ class ProductListScreen extends Screen
                         $product->barcode,
                         (int)$request->product['wb_fbs']
                     );
-                    if ($status) $wb_update = 'Да';
+                    if ($status) {
+                        $wb_update = 'Да';
+                        $stock->wb_fbs = (int)$request->product['wb_fbs'];
+                    }
                 }
             }
 
         }
         // Если указан Yandex.Market id и передан остаток
         if (
-            $product->code()->yandex_sku
+            $product->codes()->yandex_sku
             && (isset($request->product['yandex_market_fbs']))
         ) {
             // Если остаток не равен null и изменился
@@ -827,23 +852,36 @@ class ProductListScreen extends Screen
                 if ($ym) {
                     $ym_helper = new YandexMarketHelper($ym->token, $ym->login);
                     $status = $ym_helper->setCount(
-                        $product->code()->yandex_sku,
+                        $product->codes()->yandex_sku,
                         (int)$request->product['yandex_market_fbs']
                     );
-                    if ($status) $yandex_update = 'Да';
+                    if ($status) {
+                        $yandex_update = 'Да';
+                        $stock->yandex_market_fbs = (int)$request->product['yandex_market_fbs'];
+                    }
                 }
             }
         }
 
+        $stock->save();
+
         Alert::success('Остатки успешно обновлены!');
         if ($ozon_update === 'Да') {
             Toast::success('Остаток в Ozon обновлён');
+        } else {
+            Toast::info('Остаток в Ozon не обновлен');
         }
+
         if ($wb_update === 'Да') {
             Toast::success('Остаток в WildBerries обновлён');
+        } else {
+            Toast::info('Остаток в WildBerries не обновлен');
         }
+
         if ($yandex_update === 'Да') {
             Toast::success('Остаток в Yandex.Market обновлён');
+        } else {
+            Toast::info('Остаток в Yandex.Market не обновлен');
         }
     }
 

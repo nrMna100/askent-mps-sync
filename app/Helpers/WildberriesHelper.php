@@ -44,7 +44,7 @@
             $headers = [
                 'Authorization' => $this->token
             ];
-            $from = $date_from ?? Carbon::now()->subMinutes(10)->toDateTimeLocalString();
+            $from = $date_from ?? Carbon::now()->subDay()->toDateTimeLocalString();
             $request = new Request('GET', "{$this->statistics_endpoint}/api/v1/supplier/orders?dateFrom={$from}", $headers);
             $response = $client->sendAsync($request)->wait();
 

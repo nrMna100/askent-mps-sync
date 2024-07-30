@@ -40,7 +40,7 @@
                 'Client-Id'     => $this->client_id,
                 'Content-Type'  => 'application/json'
             ];
-            $from = $date_from ?? Carbon::now()->subMinutes(10)->toIso8601String();
+            $from = $date_from ?? Carbon::now()->subDay()->toIso8601String();
             $to = Carbon::now()->toIso8601String();
             $body = json_encode([
                 'dir' => 'ASC',
