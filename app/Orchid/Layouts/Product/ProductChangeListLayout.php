@@ -4,6 +4,7 @@
 
 	use Illuminate\Support\Carbon;
     use Illuminate\Support\Facades\Auth;
+    use Orchid\Platform\Models\User;
     use Orchid\Screen\Layouts\Table;
     use Orchid\Screen\TD;
 
@@ -36,7 +37,7 @@
                             'WildBerries'     => 'WB',
                             'Yandex.Market'   => 'YM',
                             'CRM'             => 'CRM',
-                            'user'            => Auth::user()->name,
+                            'user'            => User::find(Auth::id())->name,
                         };
 
                         return $source;
