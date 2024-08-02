@@ -14,8 +14,8 @@ class Kernel extends ConsoleKernel
     {
         $schedule->command('app:get-orders')->everyFiveMinutes();
         $schedule->command('app:import-stocks-from-mps')->everyFiveMinutes();
+        $schedule->command('app:export-stocks-to-mps')->everyFiveMinutes();
         $schedule->command('app:import-prices-from-mps')->everyThirtyMinutes();
-//        $schedule->command('app:export-stocks-to-mps')->everyFiveMinutes();
         $schedule->command('app:import-codes-from-mps')->daily();
     }
 

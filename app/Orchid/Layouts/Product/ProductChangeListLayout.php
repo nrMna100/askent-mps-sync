@@ -3,6 +3,7 @@
 	namespace App\Orchid\Layouts\Product;
 
 	use Illuminate\Support\Carbon;
+    use Illuminate\Support\Facades\Auth;
     use Orchid\Screen\Layouts\Table;
     use Orchid\Screen\TD;
 
@@ -35,6 +36,7 @@
                             'WildBerries'     => 'WB',
                             'Yandex.Market'   => 'YM',
                             'CRM'             => 'CRM',
+                            'user'            => Auth::user()->name,
                         };
 
                         return $source;

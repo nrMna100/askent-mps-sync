@@ -11,6 +11,7 @@ use App\Helpers\YandexMarketHelper;
 use App\Models\OrderSource;
 use App\Models\Product;
 use App\Models\ProductAvailability;
+use App\Models\ProductChange;
 use App\Models\ProductCode;
 use App\Models\ProductPrice;
 use App\Models\ProductStock;
@@ -276,24 +277,28 @@ class ProductListScreen extends Screen
                 Layout::rows([
                     Input::make('product.count')
                         ->title('Кол-во')
+                        ->required()
                         ->type('number')
                         ->min(0)
                         ->max(999999)
                         ->step(1),
                     Input::make('product.ozon_fbs')
                         ->title('Ozon (FBS)')
+                        ->required()
                         ->type('number')
                         ->min(0)
                         ->max(999999)
                         ->step(1),
                     Input::make('product.wb_fbs')
                         ->title('Wildberries (FBS)')
+                        ->required()
                         ->type('number')
                         ->min(0)
                         ->max(999999)
                         ->step(1),
                     Input::make('product.yandex_market_fbs')
                         ->title('Yandex.Market (FBS)')
+                        ->required()
                         ->type('number')
                         ->min(0)
                         ->max(999999)
@@ -762,127 +767,160 @@ class ProductListScreen extends Screen
     public function manageStock(Request $request):void
     {
         $product = Product::find($request->id);
-        $stock = ProductStock::where('product_id', $request->id)->firstOrNew();
+        $stock   = ProductStock::where('product_id', $request->id)->firstOrNew();
+        $stock->update(['product_id' => $request->id]);
+
         $current_stock = (object)[
+            'count'             => $product->count,
             'ozon_fbs'          => (int)$stock->ozon_fbs,
             'wb_fbs'            => (int)$stock->wb_fbs,
             'yandex_market_fbs' => (int)$stock->yandex_market_fbs,
         ];
-        $stock->product_id = $request->id;
+        $updates = [];
 
-        $ozon_update    = 'Нет';
-        $wb_update      = 'Нет';
-        $yandex_update  = 'Нет';
+        if ($product->count != $request->product['count']) {
+            $updates["count"] = [
+                'is_updated' => true,
+                'message' => 'Общий остаток успешно обновлен'
+            ];
 
-        // Если передан остаток
-        if ( isset($request->product['count'])) {
-            // Если остаток не равен null и изменился
-            if (
-                $request->product['count'] != null
-                && $product != $request->product['count']
-            ) {
-                $product->update([
-                    'count' => (int)$request->product['count']
-                ]);
-            }
+            $product->update(['count' => (int)$request->product['count']]);
+
+            ProductChange::create([
+                'source' => 'user',
+                'product_id' => $product->id,
+                'description' => 'Управление остатками',
+                'context' => "Кол-во: {$current_stock->count} ➞ {$request->product['count']}",
+            ]);
         }
 
-        // Если указан Ozon id и передан остаток
-        if (
-            $product->codes()?->ozon_id
-            && (isset($request->product['ozon_fbs']))
-        ) {
-            // Если остаток не равен null и изменился
-            if (
-                $request->product['ozon_fbs'] != null
-                && $current_stock->ozon_fbs != $request->product['ozon_fbs']
-            ) {
-                $ozon = OrderSource::where('name', 'Ozon')->first();
-                if ($ozon) {
-                    $ozon_helper = new OzonHelper($ozon->token, $ozon->login);
-                    $status = $ozon_helper->setCount(
-                        $product->codes()->ozon_article,
-                        (int)$product->codes()->ozon_id,
-                        (int)$request->product['ozon_fbs']
-                    );
-                    if ($status)  {
-                        $ozon_update = 'Да';
-                        $stock->ozon_fbs = (int)$request->product['ozon_fbs'];
-                    }
+        if ($current_stock->ozon_fbs != $request->product['ozon_fbs']) {
+            $ozon = OrderSource::where('name', 'Ozon')->first();
+            $ozon_helper = new OzonHelper($ozon->token, $ozon->login);
+
+            if ($ozon_helper->productExists($product)) {
+                $status = $ozon_helper->setCount(
+                    $product->codes()->ozon_article,
+                    (int)$product->codes()->ozon_id,
+                    (int)$request->product['ozon_fbs']
+                );
+
+                if ($status)  {
+                    $updates["ozon"] = [
+                        'is_updated' => true,
+                        'message' => 'Остаток OZON (FBS) успешно обновлен'
+                    ];
+
+                    $stock->update(['ozon_fbs' => (int)$request->product['ozon_fbs']]);
+
+                    ProductChange::create([
+                        'source' => 'user',
+                        'product_id' => $product->id,
+                        'description' => 'Управление остатками',
+                        'context' => "OZON (FBS): {$current_stock->ozon_fbs} ➞ {$request->product['ozon_fbs']}",
+                    ]);
+                } else {
+                    $updates["ozon"] = [
+                        'is_updated' => false,
+                        'message' => 'Не удалось обновить остаток OZON (FBS)'
+                    ];
                 }
+            } else {
+                $updates["ozon"] = [
+                    'is_updated' => false,
+                    'message' => 'Не удалось обновить остаток OZON (FBS)'
+                ];
             }
-
         }
-        // Если указан wildBerries id и передан остаток
-        if (
-            $product->barcode
-            && (isset($request->product['wb_fbs']))
-        ) {
-            // Если остаток не равен null и изменился
-            if (
-                $request->product['wb_fbs'] != null
-                && $current_stock->wb_fbs != $request->product['wb_fbs']
-            ) {
-                $wb = OrderSource::where('name', 'WildBerries')->first();
-                if ($wb) {
-                    $wb_helper = new WildberriesHelper($wb->token);
-                    $status = $wb_helper->setCount(
-                        $product->barcode,
-                        (int)$request->product['wb_fbs']
-                    );
-                    if ($status) {
-                        $wb_update = 'Да';
-                        $stock->wb_fbs = (int)$request->product['wb_fbs'];
-                    }
+
+        if ($current_stock->wb_fbs != $request->product['wb_fbs']) {
+            $wb = OrderSource::where('name', 'WildBerries')->first();
+            $wb_helper = new WildberriesHelper($wb->token);
+
+            if ($wb_helper->productExists($product)) {
+                $status = $wb_helper->setCount(
+                    $product->barcode,
+                    (int)$request->product['wb_fbs']
+                );
+
+                if ($status)  {
+                    $updates["wb"] = [
+                        'is_updated' => true,
+                        'message' => 'Остаток WB (FBS) успешно обновлен'
+                    ];
+
+                    $stock->update(['wb_fbs' => (int)$request->product['wb_fbs']]);
+
+                    ProductChange::create([
+                        'source' => 'user',
+                        'product_id' => $product->id,
+                        'description' => 'Управление остатками',
+                        'context' => "WB (FBS): {$current_stock->wb_fbs} ➞ {$request->product['wb_fbs']}",
+                    ]);
+                } else {
+                    $updates["wb"] = [
+                        'is_updated' => false,
+                        'message' => 'Не удалось обновить остаток WB (FBS)'
+                    ];
                 }
+            } else {
+                $updates["wb"] = [
+                    'is_updated' => false,
+                    'message' => 'Не удалось обновить остаток WB (FBS)'
+                ];
             }
-
         }
-        // Если указан Yandex.Market id и передан остаток
-        if (
-            $product->codes()->yandex_sku
-            && (isset($request->product['yandex_market_fbs']))
-        ) {
-            // Если остаток не равен null и изменился
-            if (
-                $request->product['yandex_market_fbs'] != null
-                && $current_stock->yandex_market_fbs != $request->product['yandex_market_fbs']
-            ) {
-                $ym = OrderSource::where('name', 'Яндекс.Маркет')->first();
-                if ($ym) {
-                    $ym_helper = new YandexMarketHelper($ym->token, $ym->login);
-                    $status = $ym_helper->setCount(
-                        $product->codes()->yandex_sku,
-                        (int)$request->product['yandex_market_fbs']
-                    );
-                    if ($status) {
-                        $yandex_update = 'Да';
-                        $stock->yandex_market_fbs = (int)$request->product['yandex_market_fbs'];
-                    }
+
+        if ($current_stock->yandex_market_fbs != $request->product['yandex_market_fbs']) {
+            $ym = OrderSource::where('name', 'Яндекс.Маркет')->first();
+            $ym_helper = new YandexMarketHelper($ym->token, $ym->login);
+
+            if ($ym_helper->productExists($product)) {
+                $status = $ym_helper->setCount(
+                    $product->codes()->yandex_sku,
+                    (int)$request->product['yandex_market_fbs']
+                );
+
+                if ($status)  {
+                    $updates["yandex"] = [
+                        'is_updated' => true,
+                        'message' => 'Остаток YM (FBS) успешно обновлен'
+                    ];
+                    $stock->update(['yandex_market_fbs' => (int)$request->product['yandex_market_fbs']]);
+
+                    ProductChange::create([
+                        'source' => 'user',
+                        'product_id' => $product->id,
+                        'description' => 'Управление остатками',
+                        'context' => "YM (FBS): {$current_stock->yandex_market_fbs} ➞ {$request->product['yandex_market_fbs']}",
+                    ]);
+                } else {
+                    $updates["yandex"] = [
+                        'is_updated' => false,
+                        'message' => 'Не удалось обновить остаток YM (FBS)'
+                    ];
                 }
+            } else {
+                $updates["yandex"] = [
+                    'is_updated' => false,
+                    'message' => 'Не удалось обновить остаток YM (FBS)'
+                ];
             }
         }
 
-        $stock->save();
+        if (empty($updates)) return;
 
-        Alert::success('Остатки успешно обновлены!');
-        if ($ozon_update === 'Да') {
-            Toast::success('Остаток в Ozon обновлён');
-        } else {
-            Toast::info('Остаток в Ozon не обновлен');
+        $color = Color::WARNING();
+
+        if (!in_array(false, array_values(array_column($updates, 'is_updated')))) {
+            $color = Color::SUCCESS();
+        } else if (!in_array(true, array_values(array_column($updates, 'is_updated')))) {
+            $color = Color::ERROR();
         }
 
-        if ($wb_update === 'Да') {
-            Toast::success('Остаток в WildBerries обновлён');
-        } else {
-            Toast::info('Остаток в WildBerries не обновлен');
-        }
-
-        if ($yandex_update === 'Да') {
-            Toast::success('Остаток в Yandex.Market обновлён');
-        } else {
-            Toast::info('Остаток в Yandex.Market не обновлен');
-        }
+        Alert::view('alerts.linebreak', $color, [
+            'messages' => array_values(array_column($updates, 'message'))
+        ]);
     }
 
     /**
