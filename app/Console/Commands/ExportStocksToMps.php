@@ -35,7 +35,6 @@ class ExportStocksToMps extends Command
      */
     public function handle()
     {
-        return;
         $productStocks = ProductStock::all();
         if ($productStocks->isEmpty()) return;
 
