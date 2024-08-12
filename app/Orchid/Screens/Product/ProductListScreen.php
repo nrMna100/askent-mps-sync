@@ -23,8 +23,10 @@ use App\Orchid\Filters\Product\WbArticleFilter;
 use App\Orchid\Filters\Product\YandexArticleFilter;
 use App\Orchid\Layouts\Product\ProductSelection;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Orchid\Platform\Models\User;
 use Orchid\Screen\Action;
 use Orchid\Screen\Actions\Button;
 use Orchid\Screen\Actions\DropDown;
@@ -788,6 +790,7 @@ class ProductListScreen extends Screen
 
             ProductChange::create([
                 'source' => 'user',
+                'source_detailed' => User::find(Auth::id())->name,
                 'product_id' => $product->id,
                 'description' => 'Управление остатками',
                 'context' => "Кол-во: {$current_stock->count} ➞ {$request->product['count']}",
@@ -815,6 +818,7 @@ class ProductListScreen extends Screen
 
                     ProductChange::create([
                         'source' => 'user',
+                        'source_detailed' => User::find(Auth::id())->name,
                         'product_id' => $product->id,
                         'description' => 'Управление остатками',
                         'context' => "OZON (FBS): {$current_stock->ozon_fbs} ➞ {$request->product['ozon_fbs']}",
@@ -853,6 +857,7 @@ class ProductListScreen extends Screen
 
                     ProductChange::create([
                         'source' => 'user',
+                        'source_detailed' => User::find(Auth::id())->name,
                         'product_id' => $product->id,
                         'description' => 'Управление остатками',
                         'context' => "WB (FBS): {$current_stock->wb_fbs} ➞ {$request->product['wb_fbs']}",
@@ -890,6 +895,7 @@ class ProductListScreen extends Screen
 
                     ProductChange::create([
                         'source' => 'user',
+                        'source_detailed' => User::find(Auth::id())->name,
                         'product_id' => $product->id,
                         'description' => 'Управление остатками',
                         'context' => "YM (FBS): {$current_stock->yandex_market_fbs} ➞ {$request->product['yandex_market_fbs']}",

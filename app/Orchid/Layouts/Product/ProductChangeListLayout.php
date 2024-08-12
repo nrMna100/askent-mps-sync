@@ -37,7 +37,7 @@
                             'WildBerries'     => 'WB',
                             'Yandex.Market'   => 'YM',
                             'CRM'             => 'CRM',
-                            'user'            => User::find(Auth::id())->name,
+                            'user'            => $change->source_detailed,
                         };
 
                         return $source;

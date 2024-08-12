@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Orchid\Filters\Filterable;
@@ -18,9 +17,10 @@ class ProductChange extends Model
      */
     protected $fillable = [
         'source',
+        'source_detailed',
         'product_id',
         'description',
-        'context',
+        'context'
     ];
 
     /**
