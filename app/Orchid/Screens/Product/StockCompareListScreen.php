@@ -123,18 +123,30 @@ class StockCompareListScreen extends Screen
                     ->sort()
                     ->width(150),
                 TD::make('ozon_fbs_reserved', 'Резерв (Ozon)')
+                    ->render(function ($stock) {
+                        return $stock->ozon_fbs_reserved ?? 0;
+                    })
                     ->align(TD::ALIGN_RIGHT)
                     ->sort()
                     ->width(150),
                 TD::make('ozon_fbs', 'FBS (Ozon)')
+                    ->render(function ($stock) {
+                        return $stock->ozon_fbs ?? 0;
+                    })
                     ->align(TD::ALIGN_RIGHT)
                     ->sort()
                     ->width(150),
                 TD::make('yandex_market_fbs_reserved', 'Резерв (ЯМ)')
+                    ->render(function ($stock) {
+                        return $stock->yandex_market_fbs_reserved ?? 0;
+                    })
                     ->align(TD::ALIGN_RIGHT)
                     ->sort()
                     ->width(150),
                 TD::make('yandex_market_fbs', 'FBS (ЯМ)')
+                    ->render(function ($stock) {
+                        return $stock->yandex_market_fbs ?? 0;
+                    })
                     ->align(TD::ALIGN_RIGHT)
                     ->sort()
                     ->width(150),

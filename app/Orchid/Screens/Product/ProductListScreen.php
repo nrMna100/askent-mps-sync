@@ -152,11 +152,6 @@ class ProductListScreen extends Screen
 										<td>Артикул (строка)</td>
 										<td>Да</td>
 									</tr>
-                                    <tr>
-										<td>count</td>
-										<td>Количество (число)</td>
-										<td>Да</td>
-									</tr>
 									<tr>
 										<td>barcode</td>
 										<td>Штрихкод (строка)</td>
@@ -326,7 +321,7 @@ class ProductListScreen extends Screen
                     ->width(80),
                 TD::make('brand_id', 'Бренд')
                     ->render(function ($product) {
-                        return '<span style="color:'.$product->brand()?->color.'" class="fw-bold">'.$product->brand()?->name.'</span>';
+                        return '<span style="color:' . $product->brand()?->color . '" class="fw-bold">' . $product->brand()?->name . '</span>';
                     })
                     ->width(100),
                 TD::make('article', 'Артикул')->render(function ($product) {
@@ -351,7 +346,7 @@ class ProductListScreen extends Screen
                 TD::make('price', 'Цена')
                     ->sort()
                     ->width(150)
-                    ->render(fn ($product) => CommonHelper::formatPrice($product->min_price, $product->discount, $product->price)),
+                    ->render(fn($product) => CommonHelper::formatPrice($product->min_price, $product->discount, $product->price)),
                 TD::make('count', 'Кол-во')
                     ->sort()
                     ->width(120)
@@ -408,7 +403,7 @@ class ProductListScreen extends Screen
      * @param string $id
      * @return array[]
      */
-    public function asyncGetProductPrices(string $id):array
+    public function asyncGetProductPrices(string $id): array
     {
         $price = Product::find($id)->prices();
         return [
@@ -432,15 +427,15 @@ class ProductListScreen extends Screen
      * @param string $id
      * @return array[]
      */
-    public function asyncGetProductStocks(string $id):array
+    public function asyncGetProductStocks(string $id): array
     {
         $stock = Product::find($id)->stocks();
         $product = Product::find($id);
         return [
             'product' => [
-                'count'             => (int)$product->count,
-                'ozon_fbs'          => (int)$stock?->ozon_fbs,
-                'wb_fbs'            => (int)$stock?->wb_fbs,
+                'count' => (int)$product->count,
+                'ozon_fbs' => (int)$stock?->ozon_fbs,
+                'wb_fbs' => (int)$stock?->wb_fbs,
                 'yandex_market_fbs' => (int)$stock?->yandex_market_fbs,
             ]
         ];
@@ -452,7 +447,7 @@ class ProductListScreen extends Screen
      * @return IOFactory|null
      * @throws Exception
      */
-    public function export():?IOFactory
+    public function export(): ?IOFactory
     {
         $products = Product::all();
 
@@ -489,7 +484,7 @@ class ProductListScreen extends Screen
                 $sheet->setCellValue("J{$row}", $product->discount);
                 $sheet->setCellValue("K{$row}", $product->image);
                 $sheet->setCellValue("L{$row}", $product_stocks ? $product_stocks->ozon_fbo : 0);
-                $sheet->setCellValue("M{$row}", $product_stocks ? ($product_stocks->wb_fbo['quantity'] ?? 0 ) : 0);
+                $sheet->setCellValue("M{$row}", $product_stocks ? ($product_stocks->wb_fbo['quantity'] ?? 0) : 0);
 
                 $row++;
             }
@@ -510,90 +505,182 @@ class ProductListScreen extends Screen
      * @param Request $request
      * @return void
      */
-    public function import(Request $request):void
+    public function import(Request $request): void
     {
         if ($request->file('file')) {
             Storage::putFileAs('feed', $request->file('file'), 'products.' . $request->file('file')->clientExtension());
 
             $spreadsheet = IOFactory::load(Storage::path('feed/products.' . $request->file('file')->clientExtension()));
-            $worksheet  = $spreadsheet->getActiveSheet();
-            $rows       = $worksheet->toArray();
-            $headers    = array_shift($rows);
-            $skipped    = 0;
-            $processed  = 0;
-            $product_ids = [];
+            $worksheet = $spreadsheet->getActiveSheet();
+            $rows = $worksheet->toArray();
+            $headers = array_shift($rows);
+            $skipped = 0;
+            $processed = 0;
+            $product_ids_for_barcode_update = [];
+            $error_messages = [];
 
             if (in_array('article', $headers) === false) {
-                Alert::error('В файле не найдена колонка с артикулом товара - "article"');
+                $error_messages[] = 'В файле не найдена обязательная колонка "article"';
             }
             if (in_array('barcode', $headers) === false) {
-                Alert::error('В файле не найдена колонка с артикулом количество - "barcode"');
+                $error_messages[] = 'В файле не найдена обязательная колонка "barcode"';
             }
-            if (in_array('count', $headers) === false) {
-                Alert::error('В файле не найдена колонка с артикулом количество - "count"');
+
+            if (!empty($error_messages)) {
+                Alert::view('alerts.linebreak', Color::ERROR(), [
+                    'messages' => $error_messages
+                ]);
+                return;
             }
-            else {
-                $brand_id_index         = array_search('brand_id', $headers);
-                $article_index          = array_search('article', $headers);
-                $barcode_index          = array_search('barcode', $headers);
-                $category_index         = array_search('category', $headers);
-                $type_index             = array_search('type', $headers);
-                $gender_index           = array_search('gender', $headers);
-                $count_index            = array_search('count', $headers);
-                $price_index            = array_search('price', $headers);
-                $min_price_index        = array_search('min_price', $headers);
-                $discount_index         = array_search('discount', $headers);
-                $image_index            = array_search('image', $headers);
 
-                foreach ($rows as $row) {
-                    if ( ($article_index === false || !$row[$article_index]) || ($count_index === false || !$row[$count_index]) || ($barcode_index === false || !$row[$barcode_index]) ) {
-                        $skipped++;
-                    }
-                    else {
-                        $brand_id       = $this->processCellValue($row, $brand_id_index, 1);
-                        $article        = $this->processCellValue($row, $article_index);
-                        $barcode        = $this->processCellValue($row, $barcode_index, 1);
-                        $category       = $this->processCellValue($row, $category_index);
-                        $type           = $this->processCellValue($row, $type_index);
-                        $gender         = $this->processCellValue($row, $gender_index, 3);
-                        $count          = $this->processCellValue($row, $count_index, 1);
-                        $price          = $this->processCellValue($row, $price_index, 2);
-                        $min_price      = $this->processCellValue($row, $min_price_index, 2);
-                        $discount       = $this->processCellValue($row, $discount_index, 2);
-                        $image          = $this->processCellValue($row, $image_index,5);
+            /* id the columns. */
+            $article_index = array_search('article', $headers);
+            $barcode_index = array_search('barcode', $headers);
+            $brand_id_index = array_search('brand_id', $headers);
+            $category_index = array_search('category', $headers);
+            $type_index = array_search('type', $headers);
+            $gender_index = array_search('gender', $headers);
+            $price_index = array_search('price', $headers);
+            $min_price_index = array_search('min_price', $headers);
+            $discount_index = array_search('discount', $headers);
+            $image_index = array_search('image', $headers);
 
-                        $product = Product::where('article', $article)->firstOrNew();
+            $row_index = 1; /* We count from number 1, because from this number the products start counting. */
+            $error_row_indexes = [];
+            foreach ($rows as $row) {
+                $row_index++;
+                if (!$this->rowHasAtLeastOneValueNotNull($row))
+                    continue;
 
-                        if ($brand_id)     $product->brand_id = $brand_id;
-                        if ($article)      $product->article = $article;
-                        if ($barcode)      $product->barcode = $barcode;
-                        if ($category)     $product->category = $category;
-                        if ($type)         $product->type = $type;
-                        if ($gender)       $product->gender = $gender;
-                        if ($count)        $product->count = $count;
-                        if ($price)        $product->price = $price;
-                        if ($min_price)    $product->min_price = $min_price;
-                        if ($discount)     $product->discount = $discount;
-                        if ($image)        $product->image = $image;
-                        $product->save();
-                        $product_ids[] = $product->id;
-
-                        if (!ProductCode::find($product->id)) ProductCode::create(['product_id' => $product->id]);
-                        if (!ProductAvailability::find($product->id)) ProductAvailability::create(['product_id' => $product->id]);
-
-                        $processed++;
-                    }
+                if (!$this->processCellValue($row, $article_index)) {
+                    $skipped++;
+                    $error_row_indexes[] = $row_index;
+                    continue;
                 }
+                $article = $this->processCellValue($row, $article_index);
+
+                if (is_null(Product::where('article', $article)->first()) && !$this->processCellValue($row, $barcode_index, 1)) {
+                    $skipped++;
+                    $error_row_indexes[] = $row_index;
+                    continue;
+                }
+
+                $barcode = $this->processCellValue($row, $barcode_index, 1);
+                $brand_id = $this->processCellValue($row, $brand_id_index, 1);
+                $category = $this->processCellValue($row, $category_index);
+                $type = $this->processCellValue($row, $type_index);
+                $gender = $this->processCellValue($row, $gender_index, 3);
+                $price = $this->processCellValue($row, $price_index, 2);
+                $min_price = $this->processCellValue($row, $min_price_index, 2);
+                $discount = $this->processCellValue($row, $discount_index, 2);
+                $image = $this->processCellValue($row, $image_index, 5);
+
+                if (is_null(Product::where('article', $article)->first())) {
+                    $product = Product::create([
+                        'article' => $article,
+                        'barcode' => $barcode,
+                    ]);
+
+                    if ($brand_id) $product->brand_id = $brand_id;
+                    if ($category) $product->category = $category;
+                    if ($type) $product->type = $type;
+                    if ($gender) $product->gender = $gender;
+                    if ($price) $product->price = $price;
+                    if ($min_price) $product->min_price = $min_price;
+                    if ($discount) $product->discount = $discount;
+                    if ($image) $product->image = $image;
+
+                    $product->save();
+                    $product_ids_for_barcode_update[] = $product->id;
+
+                    ProductCode::create(['product_id' => $product->id]);
+                    ProductPrice::create(['product_id' => $product->id]);
+                    ProductAvailability::create(['product_id' => $product->id]);
+                    /* Мы не должны создавать ProductStock с остатком равным count продукта, потому что при
+                    импорте кол-ва общий остаток станет равен 0, потому что при размещении товара на МП, его
+                    остаток равен 0. То есть на МП никто ничего проставляет. */
+                    ProductStock::create(['product_id' => $product->id]);
+                } else {
+                    $product = Product::where('article', $article)->first();
+
+                    if ($barcode && (int)$product->barcode !== $barcode) {
+                        $product_ids_for_barcode_update[] = $product->id;
+                        $product->barcode = $barcode;
+                    }
+                    if ($brand_id && (int)$product->brand_id !== $brand_id) $product->brand_id = $brand_id;
+                    if ($category && $product->category !== $category) $product->category = $category;
+                    if ($type && $product->type !== $type) $product->type = $type;
+                    if ($gender && $product->gender !== $gender) $product->gender = $gender;
+                    if ($price && $product->price !== $price) $product->price = $price;
+                    if ($min_price && $product->min_price !== $min_price) $product->min_price = $min_price;
+                    if ($discount && $product->discount !== $discount) $product->discount = $discount;
+                    if ($image && $product->image !== $image) $product->image = $image;
+
+                    $product->save();
+                }
+                $processed++;
             }
 
-            if ($skipped) {
-                Alert::error("Пропущено товаров - {$skipped}. Отсутствуют обязательный параметр - article, count или barcode");
+            if ($skipped || $processed) {
+                $toast_messages = [];
+                $toast_color = Color::WARNING();
+
+                if ($skipped) {
+                    $toast_messages[] = "Пропущено товаров - {$skipped}. Отсутствуют обязательный параметр - article или barcode у товаров со следующими индексами в таблице: " . implode(', ', $error_row_indexes);
+                }
+                if ($processed) {
+                    $toast_messages[] = "Обработано товаров - {$processed}";
+                }
+
+                if ($skipped && !$processed) {
+                    $toast_color = Color::ERROR();
+                } else if (!$skipped && $processed) {
+                    $toast_color = Color::SUCCESS();
+                }
+
+                Toast::view('alerts.linebreak', $toast_color, [
+                    'messages' => $toast_messages
+                ]);
             }
-            if ($processed) {
-                Toast::success("Импорт таблицы успешно завершён. Обработано товаров - {$processed}");
-                $this->importProductCodes($product_ids);
+
+            if (!empty($product_ids_for_barcode_update)) {
+                $this->importProductCodes($product_ids_for_barcode_update);
             }
         }
+    }
+
+    private function rowHasAtLeastOneValueNotNull(array $row): bool
+    {
+        return count(array_filter($row, function ($value) {
+                return $value !== null;
+            })) > 0;
+    }
+
+    /**
+     * @param array $data
+     * @param int|null $index
+     * @param int $type 0 = string, 1 = int, 2 = float, 3 = alphanumeric, 4 = sku/barcode and int, 5 = links
+     * @return string|int|float|null
+     */
+    private function processCellValue(array $data, int|bool $index = null, int $type = 0): string|int|float|null
+    {
+        if (($index === 0 || $index) && is_int($index) && isset($data[$index]) && $data[$index]) {
+            if ($type === 1) {
+                return (int)preg_replace("/[^0-9]/", '', $data[$index]);
+            } elseif ($type === 2) {
+                return (float)preg_replace("/[^0-9.]/", '', $data[$index]);
+            } elseif ($type === 3) {
+                return preg_replace("/[^A-Za-z0-9]/", '', $data[$index]);
+            } elseif ($type === 4) {
+                return preg_replace("/[^a-zа-яё\d.\/\-]/iu", '', $data[$index]);
+            } elseif ($type === 5) {
+                return (preg_match("/(https?:\/\/\S+)/", $data[$index], $matches) && isset($matches[0])) ? $matches[0] : null;
+            } else {
+                return preg_replace("/^[a-zа-яё\d]{1}[a-zа-яё\d\s]*[a-zа-яё\d]{1}$/i", '', $data[$index]);
+            }
+        }
+
+        return null;
     }
 
     public function importProductCodes(?array $product_ids = null): void
@@ -653,25 +740,25 @@ class ProductListScreen extends Screen
      * @param Request $request
      * @return void
      */
-    public function managePrice(Request $request):void
+    public function managePrice(Request $request): void
     {
         $product = Product::find($request->id);
         $price = ProductPrice::where('product_id', $request->id)->firstOrNew();
         $current_price = (object)[
-            'wb_price'              => $price->wb_price,
-            'wb_discount'           => $price->wb_discount,
-            'ozon_price'            => $price->ozon_price,
-            'ozon_old_price'        => $price->ozon_old_price,
-            'ya_market_price'       => $price->ya_market_price,
-            'ya_market_old_price'   => $price->ya_market_old_price,
+            'wb_price' => $price->wb_price,
+            'wb_discount' => $price->wb_discount,
+            'ozon_price' => $price->ozon_price,
+            'ozon_old_price' => $price->ozon_old_price,
+            'ya_market_price' => $price->ya_market_price,
+            'ya_market_old_price' => $price->ya_market_old_price,
         ];
         $price->fill($request->product);
         $price->product_id = $request->id;
         $price->save();
 
-        $ozon_update    = 'Нет';
-        $wb_update      = 'Нет';
-        $yandex_update  = 'Нет';
+        $ozon_update = 'Нет';
+        $wb_update = 'Нет';
+        $yandex_update = 'Нет';
 
         // Если указан Ozon id и передана любая цена
         if (
@@ -735,8 +822,8 @@ class ProductListScreen extends Screen
                     $data = [
                         'offerId' => $product->codes()?->yandex_sku,
                         'price' => [
-                            'value'         => (int)$request->product['ya_market_price'],
-                            'currencyId'    => 'RUR'
+                            'value' => (int)$request->product['ya_market_price'],
+                            'currencyId' => 'RUR'
                         ]
                     ];
                     if ($request->product['ya_market_old_price'] && $request->product['ya_market_old_price'] > $request->product['ya_market_price']) {
@@ -766,16 +853,16 @@ class ProductListScreen extends Screen
      * @param Request $request
      * @return void
      */
-    public function manageStock(Request $request):void
+    public function manageStock(Request $request): void
     {
         $product = Product::find($request->id);
-        $stock   = ProductStock::where('product_id', $request->id)->firstOrNew();
+        $stock = ProductStock::where('product_id', $request->id)->firstOrNew();
         $stock->update(['product_id' => $request->id]);
 
         $current_stock = (object)[
-            'count'             => $product->count,
-            'ozon_fbs'          => (int)$stock->ozon_fbs,
-            'wb_fbs'            => (int)$stock->wb_fbs,
+            'count' => $product->count,
+            'ozon_fbs' => (int)$stock->ozon_fbs,
+            'wb_fbs' => (int)$stock->wb_fbs,
             'yandex_market_fbs' => (int)$stock->yandex_market_fbs,
         ];
         $updates = [];
@@ -808,7 +895,7 @@ class ProductListScreen extends Screen
                     (int)$request->product['ozon_fbs']
                 );
 
-                if ($status)  {
+                if ($status) {
                     $updates["ozon"] = [
                         'is_updated' => true,
                         'message' => 'Остаток OZON (FBS) успешно обновлен'
@@ -847,7 +934,7 @@ class ProductListScreen extends Screen
                     (int)$request->product['wb_fbs']
                 );
 
-                if ($status)  {
+                if ($status) {
                     $updates["wb"] = [
                         'is_updated' => true,
                         'message' => 'Остаток WB (FBS) успешно обновлен'
@@ -886,7 +973,7 @@ class ProductListScreen extends Screen
                     (int)$request->product['yandex_market_fbs']
                 );
 
-                if ($status)  {
+                if ($status) {
                     $updates["yandex"] = [
                         'is_updated' => true,
                         'message' => 'Остаток YM (FBS) успешно обновлен'
@@ -927,33 +1014,6 @@ class ProductListScreen extends Screen
         Alert::view('alerts.linebreak', $color, [
             'messages' => array_values(array_column($updates, 'message'))
         ]);
-    }
-
-    /**
-     * @param array $data
-     * @param int|null $index
-     * @param int $type 0 = string, 1 = int, 2 = float, 3 = alphanumeric, 4 = sku/barcode and int, 5 = links
-     * @return string|int|float|null
-     */
-    private function processCellValue(array $data, int|bool $index = null, int $type = 0):string|int|float|null
-    {
-        if ( ($index === 0 || $index) && is_int($index) && isset($data[$index]) && $data[$index]) {
-            if ($type === 1) {
-                return (int)preg_replace("/[^0-9]/", '', $data[$index]);
-            } elseif ($type === 2) {
-                return (float)preg_replace("/[^0-9.]/", '', $data[$index]);
-            } elseif ($type === 3) {
-                return preg_replace("/[^A-Za-z0-9]/", '', $data[$index]);
-            } elseif ($type === 4) {
-                return preg_replace("/[^a-zа-яё\d.\/\-]/iu", '', $data[$index]);
-            } elseif ($type === 5) {
-                return (preg_match("/(https?:\/\/\S+)/", $data[$index], $matches) && isset($matches[0])) ? $matches[0] : null;
-            } else {
-                return preg_replace("/^[a-zа-яё\d]{1}[a-zа-яё\d\s]*[a-zа-яё\d]{1}$/i", '', $data[$index]);
-            }
-        }
-
-        return null;
     }
 
 }

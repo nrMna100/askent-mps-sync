@@ -18,6 +18,7 @@ class Product extends Model
      * @var array
      */
     protected $fillable = [
+        'article',
         'barcode',
         'brand_id',
         'category',
