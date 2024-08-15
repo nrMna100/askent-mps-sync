@@ -22,6 +22,7 @@ use App\Orchid\Filters\Product\ProductBarcodeFilter;
 use App\Orchid\Filters\Product\WbArticleFilter;
 use App\Orchid\Filters\Product\YandexArticleFilter;
 use App\Orchid\Layouts\Product\ProductSelection;
+use App\Orchid\Layouts\ProductStock\SyncStocks;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -110,6 +111,13 @@ class ProductListScreen extends Screen
         ];
     }
 
+//    public function asyncHello(string $name)
+//    {
+//        return [
+//            'name' => $name
+//        ];
+//    }
+
     /**
      * The screen's layout elements.
      *
@@ -119,6 +127,9 @@ class ProductListScreen extends Screen
     public function layout(): iterable
     {
         return [
+//            Layout::rows([
+//                Input::make('name')
+//            ]),
             Layout::modal('importModal', [
                 Layout::rows([
                     Input::make('file')
@@ -266,43 +277,12 @@ class ProductListScreen extends Screen
                         ->help('Цена ₽'),
                 ])
             ])
-                ->title('Управление ценами')
                 ->applyButton('Обновить')
                 ->async('asyncGetProductPrices')
                 ->withoutCloseButton(),
             Layout::modal('StockManageModal', [
-                Layout::rows([
-                    Input::make('product.count')
-                        ->title('Кол-во')
-                        ->required()
-                        ->type('number')
-                        ->min(0)
-                        ->max(999999)
-                        ->step(1),
-                    Input::make('product.ozon_fbs')
-                        ->title('Ozon (FBS)')
-                        ->required()
-                        ->type('number')
-                        ->min(0)
-                        ->max(999999)
-                        ->step(1),
-                    Input::make('product.wb_fbs')
-                        ->title('Wildberries (FBS)')
-                        ->required()
-                        ->type('number')
-                        ->min(0)
-                        ->max(999999)
-                        ->step(1),
-                    Input::make('product.yandex_market_fbs')
-                        ->title('Yandex.Market (FBS)')
-                        ->required()
-                        ->type('number')
-                        ->min(0)
-                        ->max(999999)
-                        ->step(1),
-                ])
+                SyncStocks::class,
             ])
-                ->title('Управление остатками')
                 ->applyButton('Обновить')
                 ->async('asyncGetProductStocks')
                 ->withoutCloseButton(),
@@ -378,6 +358,7 @@ class ProductListScreen extends Screen
                                 ModalToggle::make('Управление ценами')
                                     ->icon('cash')
                                     ->modal('PriceManageModal')
+                                    ->modalTitle("Управление ценами товара «{$product->article}»")
                                     ->parameters([
                                         'id' => $product->id
                                     ])
@@ -385,6 +366,7 @@ class ProductListScreen extends Screen
                                 ModalToggle::make('Управление остатками')
                                     ->icon('file-earmark-binary')
                                     ->modal('StockManageModal')
+                                    ->modalTitle("Управление остатками товара «{$product->article}»")
                                     ->parameters([
                                         'id' => $product->id
                                     ])
@@ -437,6 +419,7 @@ class ProductListScreen extends Screen
                 'ozon_fbs' => (int)$stock?->ozon_fbs,
                 'wb_fbs' => (int)$stock?->wb_fbs,
                 'yandex_market_fbs' => (int)$stock?->yandex_market_fbs,
+                'sync_stocks' => true
             ]
         ];
     }

@@ -75,6 +75,7 @@ class ProductAvailabilityListScreen extends Screen
                         $list = [ModalToggle::make('Изменить доступность товара')
                             ->modal('updateProductAvailabilityModal')
                             ->method('updateProductAvailability')
+                            ->modalTitle("Изменить доступность товара «{$product_availability->product()->article}»")
                             ->icon('pencil')
                             ->asyncParameters([
                                 'id' => $product_availability->id
@@ -117,7 +118,6 @@ class ProductAvailabilityListScreen extends Screen
                         ->title('Доступность товара на YM'),
                 ])
             ])
-                ->title('Изменение доступности товара')
                 ->applyButton('Изменить')
                 ->async('asyncGetProductAvailability')
         ];

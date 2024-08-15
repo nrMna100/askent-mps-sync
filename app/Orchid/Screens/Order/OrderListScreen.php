@@ -69,8 +69,7 @@ class OrderListScreen extends Screen
             ])
                 ->async('asyncGetOrderPayload')
                 ->size(Modal::SIZE_LG)
-                ->withoutApplyButton()
-                ->title('Информация о заказе'),
+                ->withoutApplyButton(),
             Layout::table('orders', [
                 TD::make('product', 'Товар')
                     ->render(function ($order) {
@@ -108,6 +107,7 @@ class OrderListScreen extends Screen
                         return ModalToggle::make()
                             ->modal('orderPayloadModal')
                             ->icon('filetype-json')
+                            ->modalTitle("Информация о заказе товара «{$order->product_barcode}»")
                             ->asyncParameters([
                                 'payload' => $order->payload
                             ]);

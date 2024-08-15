@@ -191,6 +191,7 @@ class ProductInfoScreen extends Screen
                                 ->render(function ($order) {
                                     return ModalToggle::make()
                                         ->modal('orderPayloadModal')
+                                        ->modalTitle("Информация о заказе товара «{$order->product_barcode}»")
                                         ->icon('filetype-json')
                                         ->asyncParameters([
                                             'payload' => $order->payload,

@@ -167,7 +167,7 @@ class ProductCodeListScreen extends Screen
                             ->icon('three-dots-vertical')
                             ->list([
                                 ModalToggle::make('Отредактировать')
-                                    ->modalTitle('Редактирование кодов')
+                                    ->modalTitle("Редактирование кодов товара «{$product_code->product()->article}»")
                                     ->modal('updateCodesModal')
                                     ->method('updateCodes')
                                     ->icon('pencil')
