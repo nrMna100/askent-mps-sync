@@ -111,13 +111,6 @@ class ProductListScreen extends Screen
         ];
     }
 
-//    public function asyncHello(string $name)
-//    {
-//        return [
-//            'name' => $name
-//        ];
-//    }
-
     /**
      * The screen's layout elements.
      *
@@ -127,9 +120,6 @@ class ProductListScreen extends Screen
     public function layout(): iterable
     {
         return [
-//            Layout::rows([
-//                Input::make('name')
-//            ]),
             Layout::modal('importModal', [
                 Layout::rows([
                     Input::make('file')
