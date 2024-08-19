@@ -38,8 +38,7 @@ class ProductArticleFilter extends Filter
      */
     public function run(Builder $builder): Builder
     {
-        $product_id = Product::where('article', 'LIKE', "%".$this->request->get('article')."%")->first()?->id;
-        return $builder->where('product_id', $product_id);
+        return $builder->whereIn('product_id', Product::where('article', 'LIKE', "%".$this->request->get('article')."%")->pluck('id'));
     }
 
     /**

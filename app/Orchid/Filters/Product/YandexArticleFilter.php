@@ -39,8 +39,7 @@
          */
         public function run(Builder $builder): Builder
         {
-            $product_id = ProductCode::where('yandex_article', $this->request->get('yandex_article'))->first()?->product_id;
-            return $builder->where('id', $product_id);
+            return $builder->whereIn('id', ProductCode::where('yandex_article', 'LIKE', "%".$this->request->get('yandex_article')."%")->pluck('id'));
         }
 
         /**

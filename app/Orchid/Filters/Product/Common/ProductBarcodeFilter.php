@@ -38,8 +38,7 @@ class ProductBarcodeFilter extends Filter
      */
     public function run(Builder $builder): Builder
     {
-        $product_id = Product::where('barcode', $this->request->get('barcode'))->first()?->id;
-        return $builder->where('id', $product_id);
+        return $builder->whereIn('product_id', Product::where('barcode', 'LIKE', "%".$this->request->get('barcode')."%")->pluck('id'));
     }
 
     /**

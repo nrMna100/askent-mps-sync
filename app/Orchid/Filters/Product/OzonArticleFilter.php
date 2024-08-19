@@ -39,8 +39,7 @@ class OzonArticleFilter extends Filter
      */
     public function run(Builder $builder): Builder
     {
-        $product_id = ProductCode::where('ozon_article', $this->request->get('ozon_article'))->first()?->product_id;
-        return $builder->where('id', $product_id);
+        return $builder->whereIn('id', ProductCode::where('ozon_article', 'LIKE', "%".$this->request->get('ozon_article')."%")->pluck('id'));
     }
 
     /**

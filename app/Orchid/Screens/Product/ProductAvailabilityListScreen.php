@@ -5,6 +5,7 @@ namespace App\Orchid\Screens\Product;
 use App\Models\ProductAvailability;
 use App\Orchid\Filters\Product\Common\ProductArticleFilter;
 use App\Orchid\Filters\Product\Common\ProductBarcodeFilter;
+use App\Orchid\Filters\Product\Common\ProductCountFilter;
 use App\Orchid\Layouts\ProductAvailability\ProductAvailabilitySelection;
 use Illuminate\Http\Request;
 use Orchid\Screen\Actions\Button;
@@ -31,6 +32,7 @@ class ProductAvailabilityListScreen extends Screen
             'product_availability' => ProductAvailability::filters([
                 ProductArticleFilter::class,
                 ProductBarcodeFilter::class,
+                ProductCountFilter::class,
             ])
                 ->defaultSort('updated_at', 'DESC')
                 ->paginate(20)
