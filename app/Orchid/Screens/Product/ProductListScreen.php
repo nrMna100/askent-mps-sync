@@ -802,7 +802,8 @@ class ProductListScreen extends Screen
                     if ($request->product['ya_market_old_price'] && $request->product['ya_market_old_price'] > $request->product['ya_market_price']) {
                         $data['price']['discountBase'] = (int)$request->product['ya_market_old_price'];
                     }
-                    $status = $yandex_helper->setPrice($data);
+                    $status = $yandex_helper->setPriceInStore($data);
+                    $status = $yandex_helper->setPriceInCabinet($data);
                     if ($status) $yandex_update = 'Да';
                 }
             }
