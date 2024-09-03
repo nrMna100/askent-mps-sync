@@ -25,7 +25,6 @@ use App\Orchid\Filters\Product\WbArticleFilter;
 use App\Orchid\Filters\Product\YandexArticleFilter;
 use App\Orchid\Layouts\Product\ProductSelection;
 use App\Orchid\Layouts\ProductPrice\ProductSetPrices;
-use App\Orchid\Layouts\ProductStock\ProductSyncStocks;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -50,7 +49,6 @@ use ReflectionException;
 
 class ProductListScreen extends Screen
 {
-
     /**
      * Fetch data to be displayed on the screen.
      *
@@ -217,10 +215,12 @@ class ProductListScreen extends Screen
                 ->async('asyncGetProductPrices')
                 ->withoutCloseButton(),
             Layout::modal('StockManageModal', [
-                ProductSyncStocks::class,
+                Layout::view('product.stock_management_modal')
+                //ProductSyncStocks::class,
             ])
                 ->applyButton('Обновить')
                 ->async('asyncGetProductStocks')
+                ->size('modal-lg')
                 ->withoutCloseButton(),
             ProductSelection::class,
             Layout::table('products', [
