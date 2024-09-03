@@ -9,6 +9,7 @@ declare(strict_types=1);
     use App\Orchid\Screens\Product\PriceCompareListScreen;
     use App\Orchid\Screens\Product\ProductAvailabilityListScreen;
     use App\Orchid\Screens\Product\ProductCodeListScreen;
+    use App\Orchid\Screens\Product\ProductCommonListScreen;
     use App\Orchid\Screens\Product\ProductInfoScreen;
     use App\Orchid\Screens\Product\ProductChangeListScreen;
     use App\Orchid\Screens\Product\ProductListScreen;
@@ -91,6 +92,13 @@ Route::screen('/products', ProductListScreen::class)
     ->name('platform.products')
     ->breadcrumbs(fn (Trail $trail) => $trail
         ->push('Список товаров', route('platform.products')));
+
+// Platform -> Products -> Common
+Route::screen('/products/common', ProductCommonListScreen::class)
+    ->name('platform.products.common')
+    ->breadcrumbs(fn (Trail $trail) => $trail
+        ->parent('platform.products')
+        ->push('Общая информация', route('platform.products.common')));
 
 // Platform -> Products -> Info
 Route::screen('/products/{product_id}', ProductInfoScreen::class)

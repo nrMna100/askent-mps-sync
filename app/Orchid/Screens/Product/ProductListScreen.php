@@ -86,6 +86,9 @@ class ProductListScreen extends Screen
     public function commandBar(): iterable
     {
         return [
+            Link::make('Общая информация')
+                ->icon('list')
+                ->route('platform.products.common'),
             Link::make('Доступность товаров')
                 ->icon('arrow-left-right')
                 ->route('platform.products.product_availability'),
@@ -245,7 +248,7 @@ class ProductListScreen extends Screen
                     if ($product->barcode) $product_codes .= "<span class='text-muted d-block'>{$product->barcode}</span>";
                     $product_codes .= "</span>";
 
-                    return LinkWithHTML::make($product_codes)
+                    return LinkWiwthHTML::make($product_codes)
                         ->route('platform.products.info', ['product_id' => $product->id])->style("user-select: auto");
                 }),
                 TD::make('category', 'Категория')

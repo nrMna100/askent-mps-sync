@@ -7,13 +7,11 @@
         </div>
     </fieldset>
 @endempty
-
 <div class="bg-white rounded shadow-sm mb-3"
      data-controller="table"
      data-table-slug="{{$slug}}"
 >
-
-    <div class="table-responsive">
+    <div class="table-responsive common-table">
         <table @class([
                     'table',
                     'table-compact'  => $compact,
@@ -33,29 +31,21 @@
             @endif
 
             <tbody>
+                @foreach($rows as $product)
+                    <tr>
+                        @foreach($columns as $column)
+                            {!! $column->buildTd($product, $loop->parent) !!}
+                        @endforeach
+                    </tr>
+                @endforeach
 
-            @foreach($rows as $source)
-                <tr @style([
-                      'background-color: #cff4fc' => $source->source === 'Ozon',
-                      'background-color: #eccccf' => $source->source === 'WildBerries',
-                      'background-color: #fff3cd' => $source->source === 'Yandex.Market',
-                      'background-color: #E0E0E0' => $source->source === 'CRM',
-                      'background-color: #C3F0BC' => $source->source === 'user',
-                    ])>
-                    @foreach($columns as $column)
-                        {!! $column->buildTd($source, $loop->parent) !!}
-                    @endforeach
-                </tr>
-            @endforeach
-
-            @if($total->isNotEmpty() && $rows->isNotEmpty())
+                @if($total->isNotEmpty() && $rows->isNotEmpty())
                 <tr>
                     @foreach($total as $column)
                         {!! $column->buildTd($repository, $loop) !!}
                     @endforeach
                 </tr>
             @endif
-
             </tbody>
         </table>
     </div>
