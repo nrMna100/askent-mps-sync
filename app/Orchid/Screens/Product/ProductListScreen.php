@@ -15,6 +15,7 @@ use App\Models\ProductChange;
 use App\Models\ProductCode;
 use App\Models\ProductPrice;
 use App\Models\ProductStock;
+use App\Orchid\Classes\PricesManager;
 use App\Orchid\Fields\LinkWithHTML;
 use App\Orchid\Filters\Product\OzonArticleFilter;
 use App\Orchid\Filters\Product\ProductArticleFilter;
@@ -22,7 +23,8 @@ use App\Orchid\Filters\Product\ProductBarcodeFilter;
 use App\Orchid\Filters\Product\WbArticleFilter;
 use App\Orchid\Filters\Product\YandexArticleFilter;
 use App\Orchid\Layouts\Product\ProductSelection;
-use App\Orchid\Layouts\ProductStock\SyncStocks;
+use App\Orchid\Layouts\ProductPrice\ProductSetPrices;
+use App\Orchid\Layouts\ProductStock\ProductSyncStocks;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -207,71 +209,13 @@ class ProductListScreen extends Screen
                 ->applyButton('Запустить')
                 ->withoutCloseButton(),
             Layout::modal('PriceManageModal', [
-                Layout::rows([
-                    Input::make('product.wb_old_price')
-                        ->title('Wildberries')
-                        ->type('number')
-                        ->min(0)
-                        ->max(999999)
-                        ->step(1)
-                        ->help('Старая цена ₽'),
-                    Input::make('product.wb_discount')
-                        ->type('number')
-                        ->min(0)
-                        ->max(999999)
-                        ->step(1)
-                        ->help('Скидка %'),
-                    Input::make('product.wb_price')
-                        ->type('number')
-                        ->min(0)
-                        ->max(999999)
-                        ->step(1)
-                        ->help('Цена ₽'),
-                    Input::make('product.ozon_old_price')
-                        ->title('Ozon')
-                        ->type('number')
-                        ->min(0)
-                        ->max(999999)
-                        ->step(1)
-                        ->help('Старая цена ₽'),
-                    Input::make('product.ozon_discount')
-                        ->type('number')
-                        ->min(0)
-                        ->max(999999)
-                        ->step(1)
-                        ->help('Скидка %'),
-                    Input::make('product.ozon_price')
-                        ->type('number')
-                        ->min(0)
-                        ->max(999999)
-                        ->step(1)
-                        ->help('Цена ₽'),
-                    Input::make('product.ya_market_old_price')
-                        ->title('Yandex.market')
-                        ->type('number')
-                        ->min(0)
-                        ->max(999999)
-                        ->step(1)
-                        ->help('Старая цена ₽'),
-                    Input::make('product.ya_market_discount')
-                        ->type('number')
-                        ->min(0)
-                        ->max(999999)
-                        ->step(1)
-                        ->help('Скидка %'),
-                    Input::make('product.ya_market_price')
-                        ->type('number')
-                        ->min(0)
-                        ->max(999999)
-                        ->step(1)
-                        ->help('Цена ₽'),
-                ])
+                ProductSetPrices::class,
             ])
                 ->applyButton('Обновить')
                 ->async('asyncGetProductPrices')
                 ->withoutCloseButton(),
             Layout::modal('StockManageModal', [
-                SyncStocks::class,
+                ProductSyncStocks::class,
             ])
                 ->applyButton('Обновить')
                 ->async('asyncGetProductStocks')
@@ -352,7 +296,7 @@ class ProductListScreen extends Screen
                                     ->parameters([
                                         'id' => $product->id
                                     ])
-                                    ->method('managePrice'),
+                                    ->method('managePrices'),
                                 ModalToggle::make('Управление остатками')
                                     ->icon('file-earmark-binary')
                                     ->modal('StockManageModal')
@@ -713,116 +657,13 @@ class ProductListScreen extends Screen
      * @param Request $request
      * @return void
      */
-    public function managePrice(Request $request): void
+    public function managePrices(Request $request): void
     {
-        $product = Product::find($request->id);
-        $price = ProductPrice::where('product_id', $request->id)->firstOrNew();
-        $current_price = (object)[
-            'wb_price' => $price->wb_price,
-            'wb_discount' => $price->wb_discount,
-            'ozon_price' => $price->ozon_price,
-            'ozon_old_price' => $price->ozon_old_price,
-            'ya_market_price' => $price->ya_market_price,
-            'ya_market_old_price' => $price->ya_market_old_price,
-        ];
-        $price->fill($request->product);
-        $price->product_id = $request->id;
-        $price->save();
-
-        $ozon_update = 'Нет';
-        $wb_update = 'Нет';
-        $yandex_update = 'Нет';
-
-        // Если указан Ozon id и передана любая цена
-        if (
-            $product->codes()?->ozon_id
-            && (isset($request->product['ozon_price']) || isset($request->product['ozon_old_price']))
-        ) {
-            // Если цена не равна null и изменилась
-            if (
-                ($request->product['ozon_price'] != null && $current_price->ozon_price != $request->product['ozon_price']) ||
-                ($request->product['ozon_old_price'] != null && $current_price->ozon_old_price != $request->product['ozon_old_price'])
-            ) {
-                $ozon = OrderSource::where('name', 'Ozon')->first();
-                if ($ozon) {
-                    $ozon_helper = new OzonHelper($ozon->token, $ozon->login);
-                    $status = $ozon_helper->setPrice(
-                        (int)$product->codes()->ozon_id,
-                        (string)$request->product['ozon_price'],
-                        (string)$request->product['ozon_old_price']
-                    );
-                    if ($status) $ozon_update = 'Да';
-                }
-            }
-
-        }
-        // Если указан Wb sku и передана любая цена
-        if (
-            $product->codes()?->wb_id
-            && (isset($request->product['wb_price']) || isset($request->product['wb_discount']))
-        ) {
-            // Если цена не равна null и изменилась
-            if (
-                ($request->product['wb_price'] != null && $current_price->wb_price != $request->product['wb_price']) ||
-                ($request->product['wb_discount'] != null && $current_price->wb_discount != $request->product['wb_discount'])
-            ) {
-                Toast::success('Цена не равна null и изменилась');
-                $wb = OrderSource::where('name', 'WildBerries')->first();
-                if ($wb) {
-                    $wb_helper = new WildberriesHelper($wb->token);
-                    $status = $wb_helper->setPrice(
-                        (int)$product->codes()->wb_id,
-                        (int)$request->product['wb_price'],
-                        (int)$request->product['wb_discount']
-                    );
-                    if ($status) $wb_update = 'Да';
-                }
-            }
-        }
-        // Если указан Yandex sku и передана любая цена
-        if (
-            $product->codes()?->yandex_sku
-            && (isset($request->product['ya_market_price']) || isset($request->product['ya_market_discount']))
-        ) {
-            // Если цена не равна null и изменилась
-            if (
-                ($request->product['ya_market_price'] != null && $current_price->ya_market_price != $request->product['ya_market_price']) ||
-                ($request->product['ya_market_old_price'] != null && $current_price->ya_market_old_price != $request->product['ya_market_old_price'])
-            ) {
-                $yandex = OrderSource::where('name', 'Яндекс.Маркет')->first();
-                if ($yandex) {
-                    $yandex_helper = new YandexMarketHelper($yandex->token, $yandex->login);
-                    $data = [
-                        'offerId' => $product->codes()?->yandex_sku,
-                        'price' => [
-                            'value' => (int)$request->product['ya_market_price'],
-                            'currencyId' => 'RUR'
-                        ]
-                    ];
-                    if ($request->product['ya_market_old_price'] && $request->product['ya_market_old_price'] > $request->product['ya_market_price']) {
-                        $data['price']['discountBase'] = (int)$request->product['ya_market_old_price'];
-                    }
-                    $status = $yandex_helper->setPriceInStore($data);
-                    $status = $yandex_helper->setPriceInCabinet($data);
-                    if ($status) $yandex_update = 'Да';
-                }
-            }
-        }
-
-        Alert::success('Цены успешно обновлены!');
-        if ($ozon_update === 'Да') {
-            Toast::success('Цена в Ozon обновлена');
-        }
-        if ($wb_update === 'Да') {
-            Toast::success('Цена в WildBerries обновлена');
-        }
-        if ($yandex_update === 'Да') {
-            Toast::success('Цена в Yandex.Market обновлена');
-        }
+        PricesManager::getInstance($request);
     }
 
     /**
-     * Update product prices
+     * Update product stocks
      *
      * @param Request $request
      * @return void
@@ -830,8 +671,7 @@ class ProductListScreen extends Screen
     public function manageStock(Request $request): void
     {
         $product = Product::find($request->id);
-        $stock = ProductStock::where('product_id', $request->id)->firstOrNew();
-        $stock->update(['product_id' => $request->id]);
+        $stock = ProductStock::where('product_id', $request->id)->first();
 
         $current_stock = (object)[
             'count' => $product->count,

@@ -9,7 +9,7 @@ use Orchid\Screen\Layouts\Listener;
 use Orchid\Screen\Repository;
 use Orchid\Support\Facades\Layout;
 
-class SyncStocks extends Listener
+class ProductSyncStocks extends Listener
 {
     /**
      * List of field names for which values will be listened.
