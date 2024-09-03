@@ -212,10 +212,12 @@ class ProductListScreen extends Screen
                 ->applyButton('Запустить')
                 ->withoutCloseButton(),
             Layout::modal('PriceManageModal', [
-                ProductSetPrices::class,
+                Layout::view('product.price_management_modal')
+                //ProductSetPrices::class,
             ])
                 ->applyButton('Обновить')
                 ->async('asyncGetProductPrices')
+                ->size('modal-lg')
                 ->withoutCloseButton(),
             Layout::modal('StockManageModal', [
                 Layout::view('product.stock_management_modal')
@@ -248,7 +250,7 @@ class ProductListScreen extends Screen
                     if ($product->barcode) $product_codes .= "<span class='text-muted d-block'>{$product->barcode}</span>";
                     $product_codes .= "</span>";
 
-                    return LinkWiwthHTML::make($product_codes)
+                    return LinkWithHTML::make($product_codes)
                         ->route('platform.products.info', ['product_id' => $product->id])->style("user-select: auto");
                 }),
                 TD::make('category', 'Категория')
