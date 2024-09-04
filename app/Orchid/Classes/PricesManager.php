@@ -51,7 +51,7 @@ class PricesManager
         $this->manageMpPrices(self::YM_ACCESS_PREFIX, "YM");
 
         if (!empty($this->updates)) {
-            $this->showMessages();
+//            $this->showMessages();
         };
     }
 
@@ -111,7 +111,7 @@ class PricesManager
                             ];
 
                             $this->updatePrices($mp_old_price_name, $mp_price_name, $mp_discount_name);
-                            $this->createProductChange($mp_old_price_name, $mp_price_name, $mp_discount_name, $displayed_mp_name);
+//                            $this->createProductChange($mp_old_price_name, $mp_price_name, $mp_discount_name, $displayed_mp_name);
                         } else {
                             $this->updates[] = [
                                 'is_updated' => false,
@@ -143,7 +143,7 @@ class PricesManager
                             ];
 
                             $this->updatePrices($mp_old_price_name, $mp_price_name, $mp_discount_name);
-                            $this->createProductChange($mp_old_price_name, $mp_price_name, $mp_discount_name, $displayed_mp_name);
+//                            $this->createProductChange($mp_old_price_name, $mp_price_name, $mp_discount_name, $displayed_mp_name);
                         } else {
                             $this->updates[] = [
                                 'is_updated' => false,
@@ -200,7 +200,7 @@ class PricesManager
 
                         if ($price_is_updated_on_mp_cabinet || $price_is_updated_on_mp_store) {
                             $this->updatePrices($mp_old_price_name, $mp_price_name, $mp_discount_name);
-                            $this->createProductChange($mp_old_price_name, $mp_price_name, $mp_discount_name, $displayed_mp_name);
+//                            $this->createProductChange($mp_old_price_name, $mp_price_name, $mp_discount_name, $displayed_mp_name);
                         }
                         break;
                 }
@@ -214,6 +214,29 @@ class PricesManager
             $mp_price_name => (int)$this->request->product[$mp_price_name],
             $mp_old_price_name => (int)$this->request->product[$mp_old_price_name],
             $mp_discount_name => (int)$this->request->product[$mp_discount_name]
+        ]);
+    }
+
+    public static function getInstance(Request $request)
+    {
+        if (is_null(self::$instance))
+            self::$instance = new self($request);
+
+        return self::$instance;
+    }
+
+    private function showMessages()
+    {
+        $color = Color::WARNING();
+
+        if (!in_array(false, array_values(array_column($this->updates, 'is_updated')))) {
+            $color = Color::SUCCESS();
+        } else if (!in_array(true, array_values(array_column($this->updates, 'is_updated')))) {
+            $color = Color::ERROR();
+        }
+
+        Alert::view('alerts.linebreak', $color, [
+            'messages' => array_values(array_column($this->updates, 'message'))
         ]);
     }
 
@@ -237,28 +260,5 @@ class PricesManager
             'description' => 'Управление ценами',
             'context' => implode("<br>", $changed_values),
         ]);
-    }
-
-    private function showMessages()
-    {
-        $color = Color::WARNING();
-
-        if (!in_array(false, array_values(array_column($this->updates, 'is_updated')))) {
-            $color = Color::SUCCESS();
-        } else if (!in_array(true, array_values(array_column($this->updates, 'is_updated')))) {
-            $color = Color::ERROR();
-        }
-
-        Alert::view('alerts.linebreak', $color, [
-            'messages' => array_values(array_column($this->updates, 'message'))
-        ]);
-    }
-
-    public static function getInstance(Request $request)
-    {
-        if (is_null(self::$instance))
-            self::$instance = new self($request);
-
-        return self::$instance;
     }
 }
