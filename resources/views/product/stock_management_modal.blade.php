@@ -7,7 +7,7 @@
                         Количество
                         <sup class="text-danger">*</sup>
                     </label>
-                    <div data-controller="input">
+                    <div>
                         <input id="field-product-count"
                                class="form-control"
                                name="product[count]"
@@ -27,7 +27,7 @@
                         Ozon (FBS)
                         <sup class="text-danger">*</sup>
                     </label>
-                    <div data-controller="input">
+                    <div>
                         <input id="field-product-ozon-fbs"
                                class="form-control count-input"
                                name="product[ozon_fbs]"
@@ -45,7 +45,7 @@
                         Wildberries (FBS)
                         <sup class="text-danger">*</sup>
                     </label>
-                    <div data-controller="input">
+                    <div>
                         <input id="field-product-wb-fbs"
                                class="form-control count-input"
                                name="product[wb_fbs]"
@@ -63,7 +63,7 @@
                         Yandex.Market (FBS)
                         <sup class="text-danger">*</sup>
                     </label>
-                    <div data-controller="input">
+                    <div>
                         <input id="field-product-yandex-market-fbs"
                                class="form-control count-input"
                                name="product[yandex_market_fbs]"
@@ -100,8 +100,7 @@
     </div>
 </div>
 <script>
-    function syncStock(count)
-    {
+    function syncStock(count) {
         if (document.querySelector('#field-product-sync-stocks').checked) {
             document.querySelectorAll('.count-input').forEach(input => input.value = count)
         }

@@ -8,7 +8,6 @@
     </fieldset>
 @endempty
 <div class="bg-white rounded shadow-sm mb-3"
-     data-controller="table"
      data-table-slug="{{$slug}}"
 >
     <div class="table-responsive common-table">
@@ -22,24 +21,30 @@
 
             @if($showHeader)
                 <thead>
-                    <tr>
-                        @foreach($columns as $column)
-                            {!! $column->buildTh() !!}
-                        @endforeach
-                    </tr>
+                <tr>
+                    @foreach($columns as $column)
+                        {!! $column->buildTh() !!}
+                    @endforeach
+                </tr>
                 </thead>
             @endif
 
             <tbody>
-                @foreach($rows as $product)
-                    <tr>
-                        @foreach($columns as $column)
-                            {!! $column->buildTd($product, $loop->parent) !!}
-                        @endforeach
-                    </tr>
-                @endforeach
+            @foreach($rows as $product)
+                <tr @style([
+                      'background-color: #cff4fc' => $product->source === 'Ozon',
+                      'background-color: #eccccf' => $product->source === 'WildBerries',
+                      'background-color: #fff3cd' => $product->source === 'Yandex.Market',
+                      'background-color: #E0E0E0' => $product->source === 'CRM',
+                      'background-color: #C3F0BC' => $product->source === 'user',
+                    ])>
+                    @foreach($columns as $column)
+                        {!! $column->buildTd($product, $loop->parent) !!}
+                    @endforeach
+                </tr>
+            @endforeach
 
-                @if($total->isNotEmpty() && $rows->isNotEmpty())
+            @if($total->isNotEmpty() && $rows->isNotEmpty())
                 <tr>
                     @foreach($total as $column)
                         {!! $column->buildTd($repository, $loop) !!}

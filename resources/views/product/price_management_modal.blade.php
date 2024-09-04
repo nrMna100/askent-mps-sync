@@ -35,7 +35,7 @@
                 <td class="bg-danger bg-opacity-25 text-start">
                     <div>
                         <div class="form-group">
-                            <div data-controller="input">
+                            <div>
                                 <input class="form-control old-price"
                                        name="product[wb_old_price]"
                                        title="Старая цена"
@@ -52,7 +52,7 @@
                 <td class="bg-danger bg-opacity-25 text-start">
                     <div>
                         <div class="form-group">
-                            <div data-controller="input">
+                            <div>
                                 <input class="form-control discount"
                                        name="product[wb_discount]"
                                        title="Скидка"
@@ -69,7 +69,7 @@
                 <td class="bg-danger bg-opacity-25 text-start">
                     <div>
                         <div class="form-group">
-                            <div data-controller="input">
+                            <div>
                                 <input class="form-control price"
                                        name="product[wb_price]"
                                        title="Цена"
@@ -78,6 +78,14 @@
                                        max="999999"
                                        step="1"
                                        value="{{$product['wb_price'] ?? null}}" disabled>
+                                <input
+                                    class="price"
+                                    name="product[wb_price]"
+                                    type="hidden"
+                                    min="0"
+                                    max="999999"
+                                    step="1"
+                                    value="{{$product['wb_price'] ?? null}}">
                             </div>
                         </div>
                     </div>
@@ -92,7 +100,7 @@
                 <td class="bg-info bg-opacity-25 text-start">
                     <div>
                         <div class="form-group">
-                            <div data-controller="input">
+                            <div>
                                 <input class="form-control old-price"
                                        name="product[ozon_old_price]"
                                        title="Старая цена"
@@ -109,7 +117,7 @@
                 <td class="bg-info bg-opacity-25 text-start">
                     <div>
                         <div class="form-group">
-                            <div data-controller="input">
+                            <div>
                                 <input class="form-control discount"
                                        name="product[ozon_discount]"
                                        title="Скидка"
@@ -126,7 +134,7 @@
                 <td class="bg-info bg-opacity-25 text-start">
                     <div>
                         <div class="form-group">
-                            <div data-controller="input">
+                            <div>
                                 <input class="form-control price"
                                        name="product[ozon_price]"
                                        title="Цена"
@@ -135,6 +143,14 @@
                                        max="999999"
                                        step="1"
                                        value="{{$product['ozon_price'] ?? null}}" disabled>
+                                <input
+                                    class="price"
+                                    name="product[ozon_price]"
+                                    type="hidden"
+                                    min="0"
+                                    max="999999"
+                                    step="1"
+                                    value="{{$product['ozon_price'] ?? null}}">
                             </div>
                         </div>
                     </div>
@@ -149,7 +165,7 @@
                 <td class="bg-warning bg-opacity-25 text-start">
                     <div>
                         <div class="form-group">
-                            <div data-controller="input">
+                            <div>
                                 <input class="form-control old-price"
                                        name="product[ya_market_old_price]"
                                        title="Старая цена"
@@ -166,7 +182,7 @@
                 <td class="bg-warning bg-opacity-25 text-start">
                     <div>
                         <div class="form-group">
-                            <div data-controller="input">
+                            <div>
                                 <input class="form-control discount"
                                        name="product[ya_market_discount]"
                                        title="Скидка"
@@ -183,7 +199,7 @@
                 <td class="bg-warning bg-opacity-25 text-start">
                     <div>
                         <div class="form-group">
-                            <div data-controller="input">
+                            <div>
                                 <input class="form-control price"
                                        name="product[ya_market_price]"
                                        title="Цена"
@@ -192,6 +208,14 @@
                                        max="999999"
                                        step="1"
                                        value="{{$product['ya_market_price'] ?? null}}" disabled>
+                                <input
+                                    class="price"
+                                    name="product[ya_market_price]"
+                                    type="hidden"
+                                    min="0"
+                                    max="999999"
+                                    step="1"
+                                    value="{{$product['ya_market_price'] ?? null}}">
                             </div>
                         </div>
                     </div>
@@ -203,10 +227,12 @@
 </fieldset>
 <script>
     function update(element) {
-        let priceInput = element.closest('tr').querySelector('input.price'),
+        let priceInputs = element.closest('tr').querySelectorAll('input.price'),
             oldPriceInput = element.closest('tr').querySelector('input.old-price'),
             discountInput = element.closest('tr').querySelector('input.discount');
 
-        priceInput.value = Number(oldPriceInput.value) - Math.ceil(Number(oldPriceInput.value) / 100 * Number(discountInput.value))
+        priceInputs.forEach((priceInput) => {
+            priceInput.value = Number(oldPriceInput.value) - Math.ceil(Number(oldPriceInput.value) / 100 * Number(discountInput.value))
+        })
     }
 </script>
