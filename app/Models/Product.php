@@ -50,16 +50,42 @@ class Product extends Model
         'count',
         'min_price',
         'discount',
+        'wb_fbs',
+        'wb_price',
+        'ozon_fbs',
+        'ozon_price',
+        'yandex_market_fbs',
+        'ya_market_price',
     ];
+
+    /**
+     * Return product availability
+     *
+     * @return Model
+     */
+    public function availability(): Model
+    {
+        return $this->hasOne(ProductAvailability::class, 'product_id', 'id')->first();
+    }
 
     /**
      * Return linked brand
      *
      * @return HasOne
      */
-    public function brand()
+    public function brand(): ?Model
     {
-        return $this->hasOne(Brand::class, 'id', 'brand_id')->first();
+        return $this->hasOne(Brand::class, 'id', 'brand_id')?->first();
+    }
+
+    /**
+     * Return linked codes
+     *
+     * @return Model
+     */
+    public function codes(): ?Model
+    {
+        return $this->hasOne(ProductCode::class, 'product_id', 'id')?->first();
     }
 
     /**
@@ -75,9 +101,9 @@ class Product extends Model
      *
      * @return Model|HasOne|object|null
      */
-    public function prices()
+    public function prices(): ?Model
     {
-        return $this->hasOne(ProductPrice::class, 'product_id', 'id')->first();
+        return $this->hasOne(ProductPrice::class, 'product_id', 'id')?->first();
     }
 
     /**
@@ -85,29 +111,9 @@ class Product extends Model
      *
      * @return Model
      */
-    public function stocks(): Model
+    public function stocks(): ?Model
     {
-        return $this->hasOne(ProductStock::class, 'product_id', 'id')->first();
-    }
-
-    /**
-     * Return product availability
-     *
-     * @return Model
-     */
-    public function availability(): Model
-    {
-        return $this->hasOne(ProductAvailability::class, 'product_id', 'id')->first();
-    }
-
-    /**
-     * Return linked codes
-     *
-     * @return Model
-     */
-    public function codes(): Model
-    {
-        return $this->hasOne(ProductCode::class, 'product_id', 'id')->first();
+        return $this->hasOne(ProductStock::class, 'product_id', 'id')?->first();
     }
 }
 
