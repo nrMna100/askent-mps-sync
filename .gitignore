@@ -18,4 +18,4 @@ yarn-error.log
 /.idea
 /.vscode
 /.osp
-/app/Console/Commands/test.php
+/app/Console/Commands/Debug.php
