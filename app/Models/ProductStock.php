@@ -18,6 +18,7 @@ class ProductStock extends Model
     protected $fillable = [
         'product_id',
         'wb_fbo',
+        'wb_fbo_quantity',
         'wb_fbs',
         'ozon_fbo',
         'ozon_fbs',
@@ -36,6 +37,7 @@ class ProductStock extends Model
         'wb_fbo' => 'array',
         'wb_fbs' => 'array',
         'ozon_fbo' => 'array',
+        'wb_fbo_quantity' => 'array',
         'ozon_fbs' => 'array',
         'ozon_fbs_reserved' => 'array',
         'yandex_market_fbs_reserved' => 'array',
@@ -57,6 +59,7 @@ class ProductStock extends Model
         'wb_fbo',
         'wb_fbs',
         'ozon_fbo',
+        'wb_fbo_quantity',
         'ozon_fbs',
         'ozon_fbs_reserved',
         'yandex_market_fbs_reserved',

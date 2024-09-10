@@ -24,7 +24,6 @@ use App\Orchid\Filters\Product\QuickFilter;
 use App\Orchid\Filters\Product\WbArticleFilter;
 use App\Orchid\Filters\Product\YandexArticleFilter;
 use App\Orchid\Layouts\Product\ProductSelection;
-use App\Orchid\Layouts\ProductPrice\ProductSetPrices;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -408,7 +407,7 @@ class ProductListScreen extends Screen
                 $sheet->setCellValue("J{$row}", $product->discount);
                 $sheet->setCellValue("K{$row}", $product->image);
                 $sheet->setCellValue("L{$row}", $product_stocks ? $product_stocks->ozon_fbo : 0);
-                $sheet->setCellValue("M{$row}", $product_stocks ? ($product_stocks->wb_fbo['quantity'] ?? 0) : 0);
+                $sheet->setCellValue("M{$row}", $product_stocks ? $product_stocks->wb_fbo_quantity : 0);
 
                 $row++;
             }

@@ -51,6 +51,7 @@ class Product extends Model
         'min_price',
         'discount',
         'wb_fbs',
+        'wb_fbo_quantity',
         'wb_price',
         'ozon_fbs',
         'ozon_price',

@@ -98,6 +98,7 @@ class WildberriesHelper
                             'Discount' => $stock->Discount,
                             'lastChangeDate' => $stock->lastChangeDate
                         ];
+                        $product_stocks->wb_fbo_quantity = $stock->quantity;
                         $product_stocks->save();
 
                         if ($current_quantity != $stock->quantityFull) {
