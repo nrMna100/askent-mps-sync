@@ -130,6 +130,9 @@ class ProductCommonListScreen extends Screen
                     ->sort()
                     ->style('background-color: #f8d7da;'),
                 TD::make('wb_fbs', 'FBS')
+                    ->render(function ($product) {
+                        return $product->wb_fbs ?? 0;
+                    })
                     ->sort()
                     ->style('background-color: #f8d7da;'),
                 TD::make('wb_price', 'Цена')
