@@ -125,13 +125,11 @@ class ProductCommonListScreen extends Screen
                 })
                     ->style('background-color: #f8d7da;'),
                 TD::make('wb_fbo_quantity', 'FBO')->render(function ($product) {
-                    return $product->stocks()?->wb_fbo_quantity ?? 0;
+                    return $product->wb_fbo_quantity ?? 0;
                 })
                     ->sort()
                     ->style('background-color: #f8d7da;'),
-                TD::make('wb_fbs', 'FBS')->render(function ($product) {
-                    return $product->wb_fbs ?? 0;
-                })
+                TD::make('wb_fbs', 'FBS')
                     ->sort()
                     ->style('background-color: #f8d7da;'),
                 TD::make('wb_price', 'Цена')
