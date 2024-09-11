@@ -39,6 +39,7 @@ class ProductCommonListScreen extends Screen
                 ->join('product_codes', 'product_codes.product_id', '=', 'products.id')
                 ->join('product_stocks', 'product_stocks.product_id', '=', 'products.id')
                 ->join('product_prices', 'product_prices.product_id', '=', 'products.id')
+                ->defaultSort('article')
                 ->paginate()
         ];
     }
