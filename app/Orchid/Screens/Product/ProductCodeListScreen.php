@@ -8,11 +8,12 @@ use App\Helpers\WildberriesHelper;
 use App\Helpers\YandexMarketHelper;
 use App\Models\OrderSource;
 use App\Models\ProductCode;
-use App\Orchid\Filters\Product\ProductCode\OzonArticleFilter;
 use App\Orchid\Filters\Product\Common\ProductArticleFilter;
+use App\Orchid\Filters\Product\Common\ProductBarcodeFilter;
+use App\Orchid\Filters\Product\ProductCode\OzonArticleFilter;
 use App\Orchid\Filters\Product\ProductCode\OzonBarcodeFilter;
 use App\Orchid\Filters\Product\ProductCode\OzonIdFilter;
-use App\Orchid\Filters\Product\Common\ProductBarcodeFilter;
+use App\Orchid\Filters\Product\ProductCode\OzonSkuFilter;
 use App\Orchid\Filters\Product\ProductCode\WbBarcodeFilter;
 use App\Orchid\Filters\Product\ProductCode\WbIdFilter;
 use App\Orchid\Filters\Product\ProductCode\YandexBarcodeFilter;
@@ -53,6 +54,7 @@ class ProductCodeListScreen extends Screen
                 OzonArticleFilter::class,
                 OzonBarcodeFilter::class,
                 OzonIdFilter::class,
+                OzonSkuFilter::class,
                 YandexArticleFilter::class,
                 YandexBarcodeFilter::class,
                 YandexSkuFilter::class,
@@ -114,6 +116,8 @@ class ProductCodeListScreen extends Screen
                         ->title('Штрихкод OZON'),
                     Input::make('code.ozon_id')
                         ->title('ID OZON'),
+                    Input::make('code.ozon_sku')
+                        ->title('SKU OZON'),
                     Input::make('code.yandex_article')
                         ->title('Артикул YM'),
                     Input::make('code.yandex_barcode')
@@ -127,7 +131,7 @@ class ProductCodeListScreen extends Screen
                 ->async('asyncGetCodes'),
             Layout::table('product_codes', [
                 TD::make('main', 'Основные данные')
-                    ->render(function ($product_code){
+                    ->render(function ($product_code) {
                         $data = "<span class='mb-0'>Артикул 1С - " . ($product_code->product()->article ?? 'NULL');
                         $data .= "<span class='text-muted d-block'>Штрихкод - " . ($product_code->product()->barcode ?? 'NULL') . "</span>";
                         $data .= "</span>";
@@ -135,7 +139,7 @@ class ProductCodeListScreen extends Screen
                         return $data;
                     }),
                 TD::make('wb', 'WB')
-                    ->render(function ($product_code){
+                    ->render(function ($product_code) {
                         $data = "<span class='mb-0'>Артикул (vendorCode/supplierArticle) - " . ($product_code->wb_article ?? 'NULL');
                         $data .= "<span class='text-muted d-block'>Штрихкод (barcode/sku) - " . ($product_code->wb_barcode ?? 'NULL') . "</span>";
                         $data .= "<span class='text-muted d-block'>ID (nmID) - " . ($product_code->wb_id ?? 'NULL') . "</span>";
@@ -144,16 +148,17 @@ class ProductCodeListScreen extends Screen
                         return $data;
                     }),
                 TD::make('ozon', 'OZON')
-                    ->render(function ($product_code){
+                    ->render(function ($product_code) {
                         $data = "<span class='mb-0'>Артикул (offer_id) - " . ($product_code->ozon_article ?? 'NULL');
                         $data .= "<span class='text-muted d-block'>Штрихкод (barcode) - " . ($product_code->ozon_barcode ?? 'NULL') . "</span>";
                         $data .= "<span class='text-muted d-block'>ID (product_id) - " . ($product_code->ozon_id ?? 'NULL') . "</span>";
+                        $data .= "<span class='text-muted d-block'>SKU - " . ($product_code->ozon_sku ?? 'NULL') . "</span>";
                         $data .= "</span>";
 
                         return $data;
                     }),
                 TD::make('yandex', 'YM')
-                    ->render(function ($product_code){
+                    ->render(function ($product_code) {
                         $data = "<span class='mb-0'>Артикул (vendorCode) - " . ($product_code->yandex_article ?? 'NULL');
                         $data .= "<span class='text-muted d-block'>Штрихкод (barcode) - " . ($product_code->yandex_barcode ?? 'NULL') . "</span>";
                         $data .= "<span class='text-muted d-block'>SKU (shopSku/offerId) - " . ($product_code->yandex_sku ?? 'NULL') . "</span>";
@@ -187,22 +192,24 @@ class ProductCodeListScreen extends Screen
             ])
         ];
     }
-    public function asyncGetCodes(Request $request):array
+
+    public function asyncGetCodes(Request $request): array
     {
         $product_codes = ProductCode::find($request->id);
 
         if ($product_codes) {
             return [
                 'code' => [
-                    'wb_article'     => $product_codes->wb_article,
-                    'wb_barcode'     => $product_codes->wb_barcode,
-                    'wb_id'          => $product_codes->wb_id,
-                    'ozon_article'   => $product_codes->ozon_article,
-                    'ozon_barcode'   => $product_codes->ozon_barcode,
-                    'ozon_id'        => $product_codes->ozon_id,
+                    'wb_article' => $product_codes->wb_article,
+                    'wb_barcode' => $product_codes->wb_barcode,
+                    'wb_id' => $product_codes->wb_id,
+                    'ozon_article' => $product_codes->ozon_article,
+                    'ozon_barcode' => $product_codes->ozon_barcode,
+                    'ozon_id' => $product_codes->ozon_id,
+                    'ozon_sku' => $product_codes->ozon_sku,
                     'yandex_article' => $product_codes->yandex_article,
                     'yandex_barcode' => $product_codes->yandex_barcode,
-                    'yandex_sku'     => $product_codes->yandex_sku,
+                    'yandex_sku' => $product_codes->yandex_sku,
                 ]
             ];
         }
@@ -210,7 +217,7 @@ class ProductCodeListScreen extends Screen
         return [];
     }
 
-    public function updateCodes(Request $request):void
+    public function updateCodes(Request $request): void
     {
         if ($request->id) {
             $productCodes = ProductCode::find($request->id);
@@ -218,6 +225,7 @@ class ProductCodeListScreen extends Screen
             Alert::success('Коды успешно изменены');
         }
     }
+
     public function importProductCodes(Request $request): void
     {
         $success_messages = [];

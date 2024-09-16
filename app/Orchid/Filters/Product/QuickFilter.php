@@ -31,9 +31,9 @@ class QuickFilter extends Filter
     {
         return $builder->where('article', 'LIKE', "%" . $this->request->get('quick_search') . "%")
             ->orWhere('barcode', 'LIKE', "%" . $this->request->get('quick_search') . "%")
-            ->orWhereIn('id', ProductCode::where('wb_article', 'LIKE', "%" . $this->request->get('quick_search') . "%")->pluck('id'))
-            ->orWhereIn('id', ProductCode::where('yandex_article', 'LIKE', "%" . $this->request->get('quick_search') . "%")->pluck('id'))
-            ->orWhereIn('id', ProductCode::where('ozon_article', 'LIKE', "%" . $this->request->get('quick_search') . "%")->pluck('id'));
+            ->orWhereIn('product_codes.id', ProductCode::where('wb_article', 'LIKE', "%" . $this->request->get('quick_search') . "%")->pluck('id'))
+            ->orWhereIn('product_codes.id', ProductCode::where('yandex_article', 'LIKE', "%" . $this->request->get('quick_search') . "%")->pluck('id'))
+            ->orWhereIn('product_codes.id', ProductCode::where('ozon_article', 'LIKE', "%" . $this->request->get('quick_search') . "%")->pluck('id'));
     }
 
     /**

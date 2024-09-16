@@ -23,6 +23,7 @@ class ProductCode extends Model
         'ozon_article',
         'ozon_barcode',
         'ozon_id',
+        'ozon_sku',
         'yandex_article',
         'yandex_barcode',
         'yandex_sku'

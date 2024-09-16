@@ -20,7 +20,6 @@ use App\Orchid\Fields\LinkWithHTML;
 use App\Orchid\Filters\Product\OzonArticleFilter;
 use App\Orchid\Filters\Product\ProductArticleFilter;
 use App\Orchid\Filters\Product\ProductBarcodeFilter;
-use App\Orchid\Filters\Product\QuickFilter;
 use App\Orchid\Filters\Product\WbArticleFilter;
 use App\Orchid\Filters\Product\YandexArticleFilter;
 use App\Orchid\Layouts\Product\ProductSelection;
@@ -57,7 +56,6 @@ class ProductListScreen extends Screen
     {
         return [
             'products' => Product::filters([
-                QuickFilter::class,
                 ProductArticleFilter::class,
                 ProductBarcodeFilter::class,
                 WbArticleFilter::class,
