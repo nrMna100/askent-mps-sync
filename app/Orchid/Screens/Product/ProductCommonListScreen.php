@@ -160,8 +160,12 @@ class ProductCommonListScreen extends Screen
                     return null;
                 })
                     ->style('background-color: #c5e8ef;'),
+                TD::make('ozon_fbs_reserved', 'Резерв')->render(function ($product) {
+                    return $product->ozon_fbs_reserved ?? 0;
+                })
+                    ->style('background-color: #c5e8ef;'),
                 TD::make('id', 'FBO')->render(function ($product) {
-                    return $product->stocks()?->ozon_fbo ?? 0;
+                    return $product->ozon_fbo ?? 0;
                 })
                     ->style('background-color: #c5e8ef;'),
                 TD::make('ozon_fbs', 'FBS')->render(function ($product) {
