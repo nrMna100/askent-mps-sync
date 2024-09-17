@@ -100,6 +100,7 @@ class YandexMarketHelper
                             'product_id' => $product->id,
                             'description' => 'FBS склад',
                             'context' => "{$current_fbs_stock} ➞ {$ya_fbs_stock}",
+                            'payload' => json_encode($apiCard->warehouses)
                         ]);
 
                         $updated_product_stock = $product->count - ($current_fbs_stock - $ya_fbs_stock);
@@ -120,6 +121,7 @@ class YandexMarketHelper
                             'product_id' => $product->id,
                             'description' => 'FBS Резерв',
                             'context' => "{$current_fbs_reserved_stock} ➞ {$ya_fbs_reserved}",
+                            'payload' => json_encode($apiCard->warehouses)
                         ]);
                     }
 
@@ -220,12 +222,16 @@ class YandexMarketHelper
     public function exportStocksToMps(Product $product, ProductStock $productStock): void
     {
         if ($this->productIsAvailable($product) && $this->productExists($product) && $product->count !== $productStock->yandex_market_fbs) {
-            if ($this->setCount($product->codes()->yandex_sku, $product->count)) {
+
+            $apiResponse = $this->setCount($product->codes()->yandex_sku, $product->count);
+
+            if (CommonHelper::response_is_ok($apiResponse["status_code"])) {
                 ProductChange::create([
                     'source' => 'CRM',
                     'product_id' => $product->id,
                     'description' => 'FBS склад (YM)',
                     'context' => "{$productStock->yandex_market_fbs} ➞ {$product->count}",
+                    'payload' => json_encode($apiResponse["response"])
                 ]);
 
                 $productStock->fill(['yandex_market_fbs' => $product->count])->save();
@@ -238,10 +244,9 @@ class YandexMarketHelper
         return $product->codes()->yandex_barcode && $product->codes()->yandex_sku;
     }
 
-    public function setCount(string $sku, int $count): bool
+    public function setCount(string $sku, int $count): array
     {
         /* https://yandex.ru/dev/market/partner-api/doc/ru/reference/stocks/updateStocks */
-        $client = new Client();
         $headers = [
             'Authorization' => $this->token,
             'Content-Type' => 'application/json'
@@ -259,14 +264,8 @@ class YandexMarketHelper
                 ]
             ]
         ]);
-        $request = new Request('PUT', "{$this->endpoint}/campaigns/{$this->campaign}/offers/stocks", $headers, $body);
-        $response = $client->sendAsync($request)->wait();
 
-        if ($response->getStatusCode() >= 200 && $response->getStatusCode() <= 299) {
-            return true;
-        }
-
-        return false;
+        return CommonHelper::get_json_decoded_response(new Request('PUT', "{$this->endpoint}/campaigns/{$this->campaign}/offers/stocks", $headers, $body));
     }
 
     /**

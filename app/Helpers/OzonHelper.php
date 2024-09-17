@@ -113,6 +113,7 @@ class OzonHelper
                         'product_id' => $product->id,
                         'description' => 'FBO склад',
                         'context' => "{$product_stocks->ozon_fbo} ➞ {$apiCardStocks["fbo_present"]}",
+                        'payload' => json_encode($stocks)
                     ]);
                 }
 
@@ -129,6 +130,7 @@ class OzonHelper
                         'product_id' => $product->id,
                         'description' => 'FBS Резерв',
                         'context' => "{$product_stocks->ozon_fbs_reserved} ➞ {$apiCardStocks["fbs_reserved"]}",
+                        'payload' => json_encode($stocks)
                     ]);
                 }
 
@@ -143,6 +145,7 @@ class OzonHelper
                         'product_id' => $product->id,
                         'description' => 'FBS склад',
                         'context' => "{$product_fbs_stocks} ➞ {$product_fbs_stocks_without_reserve}",
+                        'payload' => json_encode($stocks)
                     ]);
 
                     $updated_product_stock = $product->count - ($product_fbs_stocks - $product_fbs_stocks_without_reserve);
@@ -285,12 +288,15 @@ class OzonHelper
     public function exportStocksToMps(Product $product, ProductStock $productStock): void
     {
         if ($this->productIsAvailable($product) && $this->productExists($product) && $product->count !== $productStock->ozon_fbs) {
-            if ($this->setCount($product->codes()->ozon_article, (int)$product->codes()->ozon_id, $product->count)) {
+            $apiResponse = $this->setCount($product->codes()->ozon_article, (int)$product->codes()->ozon_id, $product->count);
+
+            if (CommonHelper::response_is_ok($apiResponse["status_code"])) {
                 ProductChange::create([
                     'source' => 'CRM',
                     'product_id' => $product->id,
                     'description' => 'FBS склад (OZON)',
                     'context' => "{$productStock->ozon_fbs} ➞ {$product->count}",
+                    'payload' => json_encode($apiResponse["response"])
                 ]);
 
                 $productStock->fill(['ozon_fbs' => $product->count])->save();
@@ -303,10 +309,9 @@ class OzonHelper
         return $product->codes()->ozon_article && $product->codes()->ozon_id;
     }
 
-    public function setCount(string $ozon_barcode, int $ozon_id, int $stock): bool
+    public function setCount(string $ozon_barcode, int $ozon_id, int $stock): array
     {
         /* https://docs.ozon.ru/api/seller/#operation/ProductAPI_ImportProductsStocks */
-        $client = new Client();
         $headers = [
             'Client-Id' => $this->client_id,
             'Api-Key' => $this->token
@@ -321,14 +326,7 @@ class OzonHelper
             ]
         ]);
 
-        $request = new Request('POST', "{$this->endpoint}/v1/product/import/stocks", $headers, $body);
-        $response = $client->sendAsync($request)->wait();
-
-        if ($response->getStatusCode() >= 200 && $response->getStatusCode() <= 299) {
-            return true;
-        }
-
-        return false;
+        return CommonHelper::get_json_decoded_response(new Request('POST', "{$this->endpoint}/v1/product/import/stocks", $headers, $body));
     }
 
     public function importCodesFromMps(?array $product_ids = null): void

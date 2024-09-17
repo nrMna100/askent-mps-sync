@@ -107,6 +107,7 @@ class WildberriesHelper
                                 'product_id' => $product_id,
                                 'description' => 'FBO склад',
                                 'context' => "{$current_quantity} ➞ {$stock->quantity}",
+                                'payload' => json_encode($stock)
                             ]);
                         }
                     }
@@ -159,6 +160,7 @@ class WildberriesHelper
                                         'product_id' => $product->id,
                                         'description' => 'FBS склад',
                                         'context' => "{$current_stock} ➞ {$stock->amount}",
+                                        'payload' => json_encode($stock)
                                     ]);
                                 }
 
@@ -361,12 +363,15 @@ class WildberriesHelper
     public function exportStocksToMps(Product $product, ProductStock $productStock): void
     {
         if ($this->productIsAvailable($product) && $this->productExists($product) && $product->count !== $productStock->wb_fbs) {
-            if ($this->setCount($product->codes()->wb_barcode, $product->count)) {
+            $apiResponse = $this->setCount($product->codes()->wb_barcode, $product->count);
+
+            if (CommonHelper::response_is_ok($apiResponse["status_code"])) {
                 ProductChange::create([
                     'source' => 'CRM',
                     'product_id' => $product->id,
                     'description' => 'FBS склад (WB)',
                     'context' => "{$productStock->wb_fbs} ➞ {$product->count}",
+                    'payload' => json_encode($apiResponse["response"])
                 ]);
 
                 $productStock->fill(['wb_fbs' => $product->count])->save();
@@ -386,10 +391,10 @@ class WildberriesHelper
      * @param int $count
      * @return bool
      */
-    public function setCount(string $barcode, int $count): bool
+    public function setCount(string $barcode, int $count): array
     {
         /* https://openapi.wildberries.ru/marketplace/api/ru/#tag/Ostatki/paths/~1api~1v3~1stocks~1%7BwarehouseId%7D/put */
-        $client = new Client();
+
         $headers = [
             'Authorization' => $this->token,
             'content-type' => 'application/json'
@@ -403,14 +408,8 @@ class WildberriesHelper
             ]
         ]);
 
-        $request = new Request('PUT', "{$this->suppliers_endpoint}/api/v3/stocks/{$this->warehouse}", $headers, $body);
-        $response = $client->sendAsync($request)->wait();
-
-        if ($response->getStatusCode() >= 200 && $response->getStatusCode() <= 299) {
-            return true;
-        }
-
-        return false;
+        /* Even if request is OK, we still get null response */
+        return CommonHelper::get_json_decoded_response(new Request('PUT', "{$this->suppliers_endpoint}/api/v3/stocks/{$this->warehouse}", $headers, $body));
     }
 
     public function importCodesFromMps(?array $product_ids = null): void

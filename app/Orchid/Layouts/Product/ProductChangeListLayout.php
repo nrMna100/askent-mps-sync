@@ -3,6 +3,7 @@
 namespace App\Orchid\Layouts\Product;
 
 use Illuminate\Support\Carbon;
+use Orchid\Screen\Actions\ModalToggle;
 use Orchid\Screen\Layouts\Table;
 use Orchid\Screen\TD;
 
@@ -64,6 +65,22 @@ class ProductChangeListLayout extends Table
                     return $change->context;
                 })
                 ->width(300)
+                ->alignRight(),
+            TD::make('payload', 'Ответ API')
+                ->render(function ($change) {
+                    if ($change->payload) {
+                        return ModalToggle::make()
+                            ->modal('payloadModal')
+                            ->icon('filetype-json')
+                            ->modalTitle("Ответ API для товара «{$change->product()?->article}»")
+                            ->asyncParameters([
+                                'id' => $change->id
+                            ]);
+                    }
+
+                    return null;
+                })
+                ->width(150)
                 ->alignRight(),
         ];
     }

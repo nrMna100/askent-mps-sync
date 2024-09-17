@@ -20,7 +20,8 @@ class ProductChange extends Model
         'source_detailed',
         'product_id',
         'description',
-        'context'
+        'context',
+        'payload',
     ];
 
     /**
