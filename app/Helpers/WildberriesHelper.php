@@ -135,7 +135,7 @@ class WildberriesHelper
                     'Content-Type' => 'application/json'
                 ];
                 $body = json_encode(['skus' => $wb_barcodes]);
-                $request = new Request('POST', "{$this->suppliers_endpoint}/api/v3/stocks/162167", $headers, $body);
+                $request = new Request('POST', "{$this->suppliers_endpoint}/api/v3/stocks/{$this->warehouse}", $headers, $body);
                 $response = $client->sendAsync($request)->wait();
 
                 if ($response->getStatusCode() >= 200 && $response->getStatusCode() <= 299) {

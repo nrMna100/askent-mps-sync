@@ -17,12 +17,14 @@ class OzonHelper
     private string $client_id;
     private string $endpoint;
     private string $token;
+    private int $warehouse_id;
 
     public function __construct(string $token, string $client_id)
     {
         $this->client_id = $client_id;
         $this->token = $token;
         $this->endpoint = 'https://api-seller.ozon.ru';
+        $this->warehouse_id = 22963618894000; /* warehouse_id was get by https://api-seller.ozon.ru/v1/warehouse/list method */
     }
 
     /**
@@ -299,7 +301,12 @@ class OzonHelper
                     'payload' => json_encode($apiResponse["response"])
                 ]);
 
-                $productStock->fill(['ozon_fbs' => $product->count])->save();
+                if ($apiResponse["response"]?->result[0]->updated) {
+                    $productStock->fill(['ozon_fbs' => $product->count])->save();
+                } else {
+                    $tg = new TelegramHelper();
+                    $tg->sendMessage("Не удалось экспортировать остатки OZON для товара {$product->article} с {$productStock->ozon_fbs} на {$product->count}", config('services.telegram.groups.errors.id'));
+                }
             }
         }
     }
@@ -311,7 +318,7 @@ class OzonHelper
 
     public function setCount(string $ozon_barcode, int $ozon_id, int $stock): array
     {
-        /* https://docs.ozon.ru/api/seller/#operation/ProductAPI_ImportProductsStocks */
+        /* https://docs.ozon.ru/api/seller/#operation/ProductAPI_ProductsStocksV2 */
         $headers = [
             'Client-Id' => $this->client_id,
             'Api-Key' => $this->token
@@ -321,12 +328,13 @@ class OzonHelper
                 [
                     'offer_id' => $ozon_barcode,
                     'product_id' => $ozon_id,
-                    'stock' => $stock
+                    'stock' => $stock,
+                    'warehouse_id' => $this->warehouse_id
                 ]
             ]
         ]);
 
-        return CommonHelper::get_json_decoded_response(new Request('POST', "{$this->endpoint}/v1/product/import/stocks", $headers, $body));
+        return CommonHelper::get_json_decoded_response(new Request('POST', "{$this->endpoint}/v2/products/stocks", $headers, $body));
     }
 
     public function importCodesFromMps(?array $product_ids = null): void

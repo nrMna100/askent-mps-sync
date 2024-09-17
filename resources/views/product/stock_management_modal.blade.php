@@ -23,24 +23,6 @@
                     </div>
                 </div>
                 <div style="width: 25%" class="form-group p-2 rounded bg-danger bg-opacity-25">
-                    <label for="field-product-ozon-fbs" class="form-label">
-                        Ozon (FBS)
-                        <sup class="text-danger">*</sup>
-                    </label>
-                    <div>
-                        <input id="field-product-ozon-fbs"
-                               class="form-control count-input"
-                               name="product[ozon_fbs]"
-                               title="Ozon (FBS)"
-                               required="required"
-                               type="number"
-                               min="0"
-                               max="999999"
-                               step="1"
-                               value="{{$product['ozon_fbs'] ?? null}}">
-                    </div>
-                </div>
-                <div style="width: 25%" class="form-group p-2 rounded bg-info bg-opacity-25">
                     <label for="field-product-wb-fbs" class="form-label">
                         Wildberries (FBS)
                         <sup class="text-danger">*</sup>
@@ -56,6 +38,24 @@
                                max="999999"
                                step="1"
                                value="{{$product['wb_fbs'] ?? null}}">
+                    </div>
+                </div>
+                <div style="width: 25%" class="form-group p-2 rounded bg-info bg-opacity-25">
+                    <label for="field-product-ozon-fbs" class="form-label">
+                        Ozon (FBS)
+                        <sup class="text-danger">*</sup>
+                    </label>
+                    <div>
+                        <input id="field-product-ozon-fbs"
+                               class="form-control count-input"
+                               name="product[ozon_fbs]"
+                               title="Ozon (FBS)"
+                               required="required"
+                               type="number"
+                               min="0"
+                               max="999999"
+                               step="1"
+                               value="{{$product['ozon_fbs'] ?? null}}">
                     </div>
                 </div>
                 <div style="width: 25%" class="form-group mb-3 p-2 rounded bg-warning bg-opacity-25">

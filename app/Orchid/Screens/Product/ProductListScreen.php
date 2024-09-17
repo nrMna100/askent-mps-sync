@@ -713,7 +713,7 @@ class ProductListScreen extends Screen
                     (int)$request->product['ozon_fbs']
                 );
 
-                if (CommonHelper::response_is_ok($apiResponse["status_code"])) {
+                if (CommonHelper::response_is_ok($apiResponse["status_code"]) && $apiResponse["response"]?->result[0]->updated) {
                     $updates["ozon"] = [
                         'is_updated' => true,
                         'message' => 'Остаток OZON (FBS) успешно обновлен'
