@@ -320,13 +320,13 @@ class ProductCommonListScreen extends Screen
             $ozon_helper = new OzonHelper($ozon->token, $ozon->login);
 
             if ($ozon_helper->productExists($product)) {
-                $status = $ozon_helper->setCount(
+                $apiResponse = $ozon_helper->setCount(
                     $product->codes()->ozon_article,
                     (int)$product->codes()->ozon_id,
                     (int)$request->product['ozon_fbs']
                 );
 
-                if ($status) {
+                if (CommonHelper::response_is_ok($apiResponse["status_code"])) {
                     $updates["ozon"] = [
                         'is_updated' => true,
                         'message' => 'Остаток OZON (FBS) успешно обновлен'
@@ -340,6 +340,7 @@ class ProductCommonListScreen extends Screen
                         'product_id' => $product->id,
                         'description' => 'Управление остатками',
                         'context' => "OZON (FBS): {$current_stock->ozon_fbs} ➞ {$request->product['ozon_fbs']}",
+                        'payload' => json_encode($apiResponse["response"])
                     ]);
                 } else {
                     $updates["ozon"] = [
@@ -360,12 +361,12 @@ class ProductCommonListScreen extends Screen
             $wb_helper = new WildberriesHelper($wb->token);
 
             if ($wb_helper->productExists($product)) {
-                $status = $wb_helper->setCount(
+                $apiResponse = $wb_helper->setCount(
                     $product->barcode,
                     (int)$request->product['wb_fbs']
                 );
 
-                if ($status) {
+                if (CommonHelper::response_is_ok($apiResponse["status_code"])) {
                     $updates["wb"] = [
                         'is_updated' => true,
                         'message' => 'Остаток WB (FBS) успешно обновлен'
@@ -379,6 +380,7 @@ class ProductCommonListScreen extends Screen
                         'product_id' => $product->id,
                         'description' => 'Управление остатками',
                         'context' => "WB (FBS): {$current_stock->wb_fbs} ➞ {$request->product['wb_fbs']}",
+                        'payload' => json_encode($apiResponse["response"])
                     ]);
                 } else {
                     $updates["wb"] = [
@@ -399,12 +401,12 @@ class ProductCommonListScreen extends Screen
             $ym_helper = new YandexMarketHelper($ym->token, $ym->login);
 
             if ($ym_helper->productExists($product)) {
-                $status = $ym_helper->setCount(
+                $apiResponse = $ym_helper->setCount(
                     $product->codes()->yandex_sku,
                     (int)$request->product['yandex_market_fbs']
                 );
 
-                if ($status) {
+                if (CommonHelper::response_is_ok($apiResponse["status_code"])) {
                     $updates["yandex"] = [
                         'is_updated' => true,
                         'message' => 'Остаток YM (FBS) успешно обновлен'
@@ -417,6 +419,7 @@ class ProductCommonListScreen extends Screen
                         'product_id' => $product->id,
                         'description' => 'Управление остатками',
                         'context' => "YM (FBS): {$current_stock->yandex_market_fbs} ➞ {$request->product['yandex_market_fbs']}",
+                        'payload' => json_encode($apiResponse["response"])
                     ]);
                 } else {
                     $updates["yandex"] = [
