@@ -3,7 +3,6 @@
 namespace App\Orchid\Screens\Product;
 
 use App\Helpers\CommonHelper;
-
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductAvailability;
@@ -60,13 +59,13 @@ class ProductInfoScreen extends Screen
         })?->product_barcode;
 
         return [
-            'product'       => $product,
-            'updates'       => ProductChange::where('product_id', $product_id)->defaultSort('created_at', 'DESC')->paginate(20),
-            'orders'        => Order::where('product_barcode', $orderBarcode)->defaultSort('external_created_at', 'DESC')->paginate(20),
-            'product_availability'  => ProductAvailability::where('product_id', $product_id)->paginate(1),
-            'product_codes'  => ProductCode::where('product_id', $product_id)->paginate(1),
-            'product_prices'  => ProductPrice::where('product_id', $product_id)->paginate(1),
-            'product_stocks'  => ProductStock::where('product_id', $product_id)->paginate(1),
+            'product' => $product,
+            'updates' => ProductChange::where('product_id', $product_id)->defaultSort('created_at', 'DESC')->paginate(20),
+            'orders' => Order::where('product_barcode', $orderBarcode)->defaultSort('external_created_at', 'DESC')->paginate(20),
+            'product_availability' => ProductAvailability::where('product_id', $product_id)->paginate(1),
+            'product_codes' => ProductCode::where('product_id', $product_id)->paginate(1),
+            'product_prices' => ProductPrice::where('product_id', $product_id)->paginate(1),
+            'product_stocks' => ProductStock::where('product_id', $product_id)->paginate(1),
         ];
     }
 
@@ -107,17 +106,24 @@ class ProductInfoScreen extends Screen
                 ->size(Modal::SIZE_LG)
                 ->withoutApplyButton()
                 ->title('Информация о заказе'),
-
+            Layout::modal('payloadModal', [
+                Layout::rows([
+                    Code::make('payload')
+                ])
+            ])
+                ->async('asyncGetPayload')
+                ->size(Modal::SIZE_LG)
+                ->withoutApplyButton(),
             Layout::split([
                 Layout::legend('product', [
                     Sight::make('image', 'Изображение')->render(function ($product) {
-                            if ($product->image && $product->image !== 'NULL') {
-                                return "<a href='{$product->image}' target='_blank'>
+                        if ($product->image && $product->image !== 'NULL') {
+                            return "<a href='{$product->image}' target='_blank'>
                                           <img src='{$product->image}' height='100' alt='{$product->article}'>
                                         </a>";
-                            }
-                            return null;
-                        }),
+                        }
+                        return null;
+                    }),
                     Sight::make('article', 'Артикул')->render(function ($product) {
                         $product_codes = $product->article;
                         if ($product->barcode) $product_codes .= "<br>" . $product->barcode;
@@ -126,10 +132,10 @@ class ProductInfoScreen extends Screen
                     }),
                     Sight::make('category', 'Категория'),
                     Sight::make('type', 'Тип'),
-                    Sight::make('brand', 'Бренд')->render(fn ($product) => $product->brand()?->name),
-                    Sight::make('price', 'Цена')->render(fn ($product) => CommonHelper::formatPrice($product->min_price, $product->discount, $product->price)),
-                    Sight::make('min_price', 'РРЦ')->render(fn ($product) => number_format((int)$product->min_price, 0, ' ', ' ') . ' ₽' ?? '0'),
-                    Sight::make('discount', 'Скидка')->render(fn ($product) => (int)$product->discount . '%'),
+                    Sight::make('brand', 'Бренд')->render(fn($product) => $product->brand()?->name),
+                    Sight::make('price', 'Цена')->render(fn($product) => CommonHelper::formatPrice($product->min_price, $product->discount, $product->price)),
+                    Sight::make('min_price', 'РРЦ')->render(fn($product) => number_format((int)$product->min_price, 0, ' ', ' ') . ' ₽' ?? '0'),
+                    Sight::make('discount', 'Скидка')->render(fn($product) => (int)$product->discount . '%'),
                     Sight::make('count', 'Кол-во'),
                     Sight::make('created_at', 'Дата создания')->render(function ($product) {
                         $date = Carbon::parse($product->created_at);
@@ -203,7 +209,7 @@ class ProductInfoScreen extends Screen
                     'Сопоставление кодов' => [
                         Layout::table('product_codes', [
                             TD::make('wb', 'WB')
-                                ->render(function ($product_code){
+                                ->render(function ($product_code) {
                                     $data = "<span class='mb-0'>Артикул (vendorCode/supplierArticle) - " . ($product_code->wb_article ?? 'NULL');
                                     $data .= "<span class='text-muted d-block'>Штрихкод (barcode/sku) - " . ($product_code->wb_barcode ?? 'NULL') . "</span>";
                                     $data .= "<span class='text-muted d-block'>ID (nmID) - " . ($product_code->wb_id ?? 'NULL') . "</span>";
@@ -212,7 +218,7 @@ class ProductInfoScreen extends Screen
                                     return $data;
                                 }),
                             TD::make('ozon', 'OZON')
-                                ->render(function ($product_code){
+                                ->render(function ($product_code) {
                                     $data = "<span class='mb-0'>Артикул (offer_id) - " . ($product_code->ozon_article ?? 'NULL');
                                     $data .= "<span class='text-muted d-block'>Штрихкод (barcode) - " . ($product_code->ozon_barcode ?? 'NULL') . "</span>";
                                     $data .= "<span class='text-muted d-block'>ID (product_id) - " . ($product_code->ozon_id ?? 'NULL') . "</span>";
@@ -221,7 +227,7 @@ class ProductInfoScreen extends Screen
                                     return $data;
                                 }),
                             TD::make('yandex', 'YM')
-                                ->render(function ($product_code){
+                                ->render(function ($product_code) {
                                     $data = "<span class='mb-0'>Артикул (vendorCode) - " . ($product_code->yandex_article ?? 'NULL');
                                     $data .= "<span class='text-muted d-block'>Штрихкод (barcode) - " . ($product_code->yandex_barcode ?? 'NULL') . "</span>";
                                     $data .= "<span class='text-muted d-block'>SKU (shopSku/offerId) - " . ($product_code->yandex_sku ?? 'NULL') . "</span>";
@@ -234,11 +240,11 @@ class ProductInfoScreen extends Screen
                     'Сопоставление цен' => [
                         Layout::table('product_prices', [
                             TD::make('wb', 'WildBerries')
-                                ->render(fn ($price) => CommonHelper::formatPrice($price->wb_price, $price->wb_discount, $price->wb_old_price)),
+                                ->render(fn($price) => CommonHelper::formatPrice($price->wb_price, $price->wb_discount, $price->wb_old_price)),
                             TD::make('ozon', 'Ozon')
-                                ->render(fn ($price) => CommonHelper::formatPrice($price->ozon_price, $price->ozon_discount, $price->ozon_old_price)),
+                                ->render(fn($price) => CommonHelper::formatPrice($price->ozon_price, $price->ozon_discount, $price->ozon_old_price)),
                             TD::make('ya_market', 'Yandex.Market')
-                                ->render(fn ($price) => CommonHelper::formatPrice($price->ya_market_price, $price->ya_market_discount, $price->ya_market_old_price))
+                                ->render(fn($price) => CommonHelper::formatPrice($price->ya_market_price, $price->ya_market_discount, $price->ya_market_old_price))
                         ])
                     ],
                     'Сопоставление остатков' => [
@@ -334,6 +340,16 @@ class ProductInfoScreen extends Screen
     {
         return [
             'payload' => json_encode(json_decode($payload), JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT),
+            'product' => $product
+        ];
+    }
+
+    public function asyncGetPayload(string $id, Product $product): array
+    {
+        $change = ProductChange::find($id);
+
+        return [
+            'payload' => json_encode(json_decode($change->payload), JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT),
             'product' => $product
         ];
     }
