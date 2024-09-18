@@ -47,6 +47,6 @@ class CommonHelper
     public static function notify_about_zero_product_stock_became_greater(string $product_article, int $update_product_count, string $mp_name): void
     {
         $tg = new TelegramHelper();
-        $tg->sendMessage("Тестирование: Остаток товара «{$product_article}» на {$mp_name} стал больше 0! Текущие значение остатка равно {$update_product_count}.", config('services.telegram.groups.info.id'));
+        $tg->sendMessage("Остаток товара «{$product_article}» на {$mp_name} стал больше 0! Текущие значение остатка равно {$update_product_count}.", config('services.telegram.groups.info.id'));
     }
 }
