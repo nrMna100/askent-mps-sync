@@ -12,6 +12,8 @@ class ProductChange extends Model
 {
     use AsSource, Filterable, Sortable;
 
+    protected $dateFormat = 'Y-m-d H:i:s.v';
+
     /**
      * @var array
      */

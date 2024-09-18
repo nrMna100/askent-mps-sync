@@ -50,7 +50,7 @@ class ProductChangeListLayout extends Table
                     $date = Carbon::parse($update->created_at, 'Europe/Moscow');
                     return sprintf('<time class="mb-0 text-capitalize">%s<span class="text-muted d-block">%s</span></time>',
                         $date->translatedFormat('M j, Y'),
-                        $date->translatedFormat('D, H:i:s'),
+                        $date->translatedFormat('D, H:i:s.v'),
                     );
                 }),
             TD::make('product_id', 'Продукт')
