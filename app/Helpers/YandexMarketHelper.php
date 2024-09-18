@@ -100,7 +100,7 @@ class YandexMarketHelper
                             'product_id' => $product->id,
                             'description' => 'FBS склад',
                             'context' => "{$current_fbs_stock} ➞ {$ya_fbs_stock}",
-                            'payload' => json_encode($apiCard->warehouses)
+                            'payload' => json_encode($apiCard?->warehouses)
                         ]);
 
                         $updated_product_stock = $product->count - ($current_fbs_stock - $ya_fbs_stock);
@@ -121,7 +121,7 @@ class YandexMarketHelper
                             'product_id' => $product->id,
                             'description' => 'FBS Резерв',
                             'context' => "{$current_fbs_reserved_stock} ➞ {$ya_fbs_reserved}",
-                            'payload' => json_encode($apiCard->warehouses)
+                            'payload' => json_encode($apiCard?->warehouses)
                         ]);
                     }
 
