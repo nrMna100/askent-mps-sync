@@ -150,6 +150,10 @@ class OzonHelper
                         'payload' => json_encode($stocks)
                     ]);
 
+                    if (CommonHelper::zero_product_stock_became_greater($product_fbs_stocks, $product_fbs_stocks_without_reserve)) {
+                        CommonHelper::notify_about_zero_product_stock_became_greater($product->article, $product_fbs_stocks_without_reserve, "OZON");
+                    }
+
                     $updated_product_stock = $product->count - ($product_fbs_stocks - $product_fbs_stocks_without_reserve);
 
                     ProductChange::create([
@@ -302,6 +306,10 @@ class OzonHelper
                 ]);
 
                 if ($apiResponse["response"]?->result[0]->updated) {
+                    if (CommonHelper::zero_product_stock_became_greater($productStock->ozon_fbs, $product->count)) {
+                        CommonHelper::notify_about_zero_product_stock_became_greater($product->article, $product->count, "OZON");
+                    }
+
                     $productStock->fill(['ozon_fbs' => $product->count])->save();
                 } else {
                     $tg = new TelegramHelper();

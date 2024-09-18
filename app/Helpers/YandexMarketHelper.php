@@ -103,6 +103,10 @@ class YandexMarketHelper
                             'payload' => isset($apiCard->warehouses) ?? json_encode($apiCard->warehouses)
                         ]);
 
+                        if (CommonHelper::zero_product_stock_became_greater($current_fbs_stock, $ya_fbs_stock)) {
+                            CommonHelper::notify_about_zero_product_stock_became_greater($product->article, $ya_fbs_stock, "YM");
+                        }
+
                         $updated_product_stock = $product->count - ($current_fbs_stock - $ya_fbs_stock);
 
                         ProductChange::create([
@@ -226,6 +230,10 @@ class YandexMarketHelper
             $apiResponse = $this->setCount($product->codes()->yandex_sku, $product->count);
 
             if (CommonHelper::response_is_ok($apiResponse["status_code"])) {
+                if (CommonHelper::zero_product_stock_became_greater($productStock->yandex_market_fbs, $product->count)) {
+                    CommonHelper::notify_about_zero_product_stock_became_greater($product->article, $product->count, "YM");
+                }
+
                 ProductChange::create([
                     'source' => 'CRM',
                     'product_id' => $product->id,

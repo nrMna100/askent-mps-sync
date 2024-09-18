@@ -38,4 +38,15 @@ class CommonHelper
             "response" => json_decode($response->getBody()->getContents())
         ];
     }
+
+    public static function zero_product_stock_became_greater(int $mp_product_count, int $new_product_count): bool
+    {
+        return $mp_product_count === 0 && $new_product_count > 0;
+    }
+
+    public static function notify_about_zero_product_stock_became_greater(string $product_article, int $update_product_count, string $mp_name): void
+    {
+        $tg = new TelegramHelper();
+        $tg->sendMessage("Тестирование: Остаток товара «{$product_article}» на {$mp_name} стал больше 0! Текущие значение остатка равно {$update_product_count}.", config('services.telegram.groups.info.id'));
+    }
 }

@@ -162,6 +162,10 @@ class WildberriesHelper
                                         'context' => "{$current_stock} ➞ {$stock->amount}",
                                         'payload' => json_encode($stock)
                                     ]);
+
+                                    if (CommonHelper::zero_product_stock_became_greater($current_stock, $stock->amount)) {
+                                        CommonHelper::notify_about_zero_product_stock_became_greater($product->article, $stock->amount, "WB");
+                                    }
                                 }
 
                                 $updated_product_stock = $product->count - ($current_stock - $stock->amount);
@@ -366,6 +370,10 @@ class WildberriesHelper
             $apiResponse = $this->setCount($product->codes()->wb_barcode, $product->count);
 
             if (CommonHelper::response_is_ok($apiResponse["status_code"])) {
+                if (CommonHelper::zero_product_stock_became_greater($productStock->wb_fb, $product->count)) {
+                    CommonHelper::notify_about_zero_product_stock_became_greater($product->article, $product->count, "WB");
+                }
+
                 ProductChange::create([
                     'source' => 'CRM',
                     'product_id' => $product->id,
