@@ -164,7 +164,7 @@ class WildberriesHelper
                                     ]);
 
                                     if (CommonHelper::zero_product_stock_became_greater($current_stock, $stock->amount)) {
-                                        CommonHelper::notify_about_zero_product_stock_became_greater($product->article, $stock->amount, "WB");
+                                        CommonHelper::notify_about_zero_product_stock_became_greater("WB", $product->article, $stock->amount);
                                     }
                                 }
 
@@ -371,7 +371,7 @@ class WildberriesHelper
 
             if (CommonHelper::response_is_ok($apiResponse["status_code"])) {
                 if (CommonHelper::zero_product_stock_became_greater($productStock->wb_fb, $product->count)) {
-                    CommonHelper::notify_about_zero_product_stock_became_greater($product->article, $product->count, "WB");
+                    CommonHelper::notify_about_zero_product_stock_became_greater("WB", $product->article, $product->count);
                 }
 
                 ProductChange::create([

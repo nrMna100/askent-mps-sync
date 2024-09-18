@@ -151,7 +151,7 @@ class OzonHelper
                     ]);
 
                     if (CommonHelper::zero_product_stock_became_greater($product_fbs_stocks, $product_fbs_stocks_without_reserve)) {
-                        CommonHelper::notify_about_zero_product_stock_became_greater($product->article, $product_fbs_stocks_without_reserve, "OZON");
+                        CommonHelper::notify_about_zero_product_stock_became_greater("OZON", $product->article, $product_fbs_stocks_without_reserve);
                     }
 
                     $updated_product_stock = $product->count - ($product_fbs_stocks - $product_fbs_stocks_without_reserve);
@@ -307,7 +307,7 @@ class OzonHelper
 
                 if ($apiResponse["response"]?->result[0]->updated) {
                     if (CommonHelper::zero_product_stock_became_greater($productStock->ozon_fbs, $product->count)) {
-                        CommonHelper::notify_about_zero_product_stock_became_greater($product->article, $product->count, "OZON");
+                        CommonHelper::notify_about_zero_product_stock_became_greater("OZON", $product->article, $product->count);
                     }
 
                     $productStock->fill(['ozon_fbs' => $product->count])->save();

@@ -104,7 +104,7 @@ class YandexMarketHelper
                         ]);
 
                         if (CommonHelper::zero_product_stock_became_greater($current_fbs_stock, $ya_fbs_stock)) {
-                            CommonHelper::notify_about_zero_product_stock_became_greater($product->article, $ya_fbs_stock, "YM");
+                            CommonHelper::notify_about_zero_product_stock_became_greater("YM", $product->article, $ya_fbs_stock);
                         }
 
                         $updated_product_stock = $product->count - ($current_fbs_stock - $ya_fbs_stock);
@@ -231,7 +231,7 @@ class YandexMarketHelper
 
             if (CommonHelper::response_is_ok($apiResponse["status_code"])) {
                 if (CommonHelper::zero_product_stock_became_greater($productStock->yandex_market_fbs, $product->count)) {
-                    CommonHelper::notify_about_zero_product_stock_became_greater($product->article, $product->count, "YM");
+                    CommonHelper::notify_about_zero_product_stock_became_greater("YM", $product->article, $product->count);
                 }
 
                 ProductChange::create([
