@@ -370,7 +370,7 @@ class WildberriesHelper
             $apiResponse = $this->setCount($product->codes()->wb_barcode, $product->count);
 
             if (CommonHelper::response_is_ok($apiResponse["status_code"])) {
-                if (CommonHelper::zero_product_stock_became_greater($productStock->wb_fb, $product->count)) {
+                if (CommonHelper::zero_product_stock_became_greater($productStock->wb_fbs, $product->count)) {
                     CommonHelper::notify_about_zero_product_stock_became_greater("WB", $product->article, $product->count);
                 }
 
