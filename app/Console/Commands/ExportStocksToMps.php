@@ -78,7 +78,7 @@ class ExportStocksToMps extends Command
                     }
                 }
 
-                ProductChangeGroupTemp::where("change_group_id", CommonHelper::get_change_group_id_for_fbs($product->id))->delete();
+                ProductChangeGroupTemp::where("change_group_id", CommonHelper::get_change_group_id_for_fbs($product->id, false))->delete();
             }
         }
     }

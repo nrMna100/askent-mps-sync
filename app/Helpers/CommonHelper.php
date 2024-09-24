@@ -56,11 +56,11 @@ class CommonHelper
 
     public static function update_change_group_time(ProductChange $change, int $product_id): void
     {
-        $change_group = ProductChangeGroup::find(self::get_change_group_id_for_fbs($product_id));
-        $change_group->update(['updated_at' => $change->updated_at]);
+        $change_group = ProductChangeGroup::find(self::get_change_group_id_for_fbs($product_id, false));
+        $change_group?->update(['updated_at' => $change->updated_at]);
     }
 
-    public static function get_change_group_id_for_fbs(int $product_id): int
+    public static function get_change_group_id_for_fbs(int $product_id, bool $create_if_not_exists = true): int
     {
         $change_group_id = null;
         $change_group_with_current_product_exists = false;
@@ -73,7 +73,7 @@ class CommonHelper
             }
         }
 
-        if (!$change_group_with_current_product_exists) {
+        if (!$change_group_with_current_product_exists && $create_if_not_exists) {
             $change_group = ProductChangeGroup::create([
                 'product_id' => $product_id,
                 'description' => 'Автоматическое изменение остатков FBS',
