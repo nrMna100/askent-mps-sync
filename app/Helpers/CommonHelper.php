@@ -2,6 +2,10 @@
 
 namespace App\Helpers;
 
+use App\Models\Product;
+use App\Models\ProductChange;
+use App\Models\ProductChangeGroup;
+use App\Models\ProductChangeGroupTemp;
 use GuzzleHttp\Client;
 use Throwable;
 
@@ -41,12 +45,55 @@ class CommonHelper
 
     public static function zero_product_stock_became_greater(?int $mp_product_count = 0, ?int $new_product_count = 0): bool
     {
-        return $mp_product_count === 0 && $new_product_count > 0;
+        return ($mp_product_count === 0 || is_null($mp_product_count)) && $new_product_count > 0;
     }
 
     public static function notify_about_zero_product_stock_became_greater(string $mp_name, string $product_article, ?int $update_product_count = 0): void
     {
         $tg = new TelegramHelper();
         $tg->sendMessage("Остаток товара «{$product_article}» на {$mp_name} стал больше 0! Текущие значение остатка равно {$update_product_count}.", config('services.telegram.groups.info.id'));
+    }
+
+    public static function update_change_group_time(ProductChange $change, int $product_id): void
+    {
+        $change_group = ProductChangeGroup::find(self::get_change_group_id_for_fbs($product_id));
+        $change_group->update(['updated_at' => $change->updated_at]);
+    }
+
+    public static function get_change_group_id_for_fbs(int $product_id): int
+    {
+        $change_group_id = null;
+        $change_group_with_current_product_exists = false;
+
+        foreach (ProductChangeGroupTemp::all() as $change_group_temp) {
+            if ($product_id === (int)$change_group_temp->change_group->product_id) {
+                $change_group_id = (int)$change_group_temp->change_group_id;
+                $change_group_with_current_product_exists = true;
+                break;
+            }
+        }
+
+        if (!$change_group_with_current_product_exists) {
+            $change_group = ProductChangeGroup::create([
+                'product_id' => $product_id,
+                'description' => 'Автоматическое изменение остатков FBS',
+            ]);
+
+            ProductChangeGroupTemp::create([
+                'change_group_id' => $change_group->id,
+            ]);
+            $change_group_id = $change_group->id;
+        }
+
+        return $change_group_id;
+    }
+
+    public static function get_product_mps_availability(Product $product): string
+    {
+        return json_encode([
+            "wb" => $product->availability()->wb,
+            "ozon" => $product->availability()->ozon,
+            "yandex" => $product->availability()->yandex,
+        ]);
     }
 }

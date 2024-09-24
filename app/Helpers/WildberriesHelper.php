@@ -5,6 +5,7 @@ namespace App\Helpers;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductChange;
+use App\Models\ProductChangeGroup;
 use App\Models\ProductCode;
 use App\Models\ProductPrice;
 use App\Models\ProductStock;
@@ -102,12 +103,18 @@ class WildberriesHelper
                         $product_stocks->save();
 
                         if ($current_quantity != $stock->quantityFull) {
+                            $change_group = ProductChangeGroup::create([
+                                'product_id' => $product->id,
+                                'description' => 'Автоматическое изменение остатков FBO (WB)',
+                            ]);
+
                             ProductChange::create([
                                 'source' => 'WildBerries',
                                 'product_id' => $product_id,
-                                'description' => 'FBO склад',
+                                'description' => 'FBO склад<br>WB ➞ CRM',
                                 'context' => "{$current_quantity} ➞ {$stock->quantity}",
-                                'payload' => json_encode($stock)
+                                'payload' => json_encode($stock),
+                                'change_group_id' => $change_group->id
                             ]);
                         }
                     }
@@ -155,13 +162,16 @@ class WildberriesHelper
                                 $current_stock = $product_stocks->wb_fbs ?? 0;
 
                                 if ($current_stock != $stock->amount) {
-                                    ProductChange::create([
+                                    $change = ProductChange::create([
                                         'source' => 'WildBerries',
                                         'product_id' => $product->id,
-                                        'description' => 'FBS склад',
+                                        'description' => 'FBS склад<br>WB ➞ CRM',
                                         'context' => "{$current_stock} ➞ {$stock->amount}",
-                                        'payload' => json_encode($stock)
+                                        'payload' => json_encode($stock),
+                                        'change_group_id' => CommonHelper::get_change_group_id_for_fbs($product->id),
+                                        'product_mps_availability' => CommonHelper::get_product_mps_availability($product)
                                     ]);
+                                    CommonHelper::update_change_group_time($change, $product->id);
 
                                     if (CommonHelper::zero_product_stock_became_greater($current_stock, $stock->amount)) {
                                         CommonHelper::notify_about_zero_product_stock_became_greater("WB", $product->article, $stock->amount);
@@ -170,12 +180,15 @@ class WildberriesHelper
 
                                 $updated_product_stock = $product->count - ($current_stock - $stock->amount);
 
-                                ProductChange::create([
+                                $change = ProductChange::create([
                                     'source' => 'CRM',
                                     'product_id' => $product->id,
-                                    'description' => 'Остаток',
+                                    'description' => 'Остаток<br>WB ➞ CRM',
                                     'context' => "{$product->count} ➞ {$updated_product_stock}",
+                                    'change_group_id' => CommonHelper::get_change_group_id_for_fbs($product->id),
+                                    'product_mps_availability' => CommonHelper::get_product_mps_availability($product)
                                 ]);
+                                CommonHelper::update_change_group_time($change, $product->id);
 
                                 $product->fill(['count' => $updated_product_stock])->save();
                             }
@@ -374,13 +387,16 @@ class WildberriesHelper
                     CommonHelper::notify_about_zero_product_stock_became_greater("WB", $product->article, $product->count);
                 }
 
-                ProductChange::create([
+                $change = ProductChange::create([
                     'source' => 'CRM',
                     'product_id' => $product->id,
-                    'description' => 'FBS склад (WB)',
+                    'description' => 'FBS склад (WB)<br>CRM ➞ WB',
                     'context' => "{$productStock->wb_fbs} ➞ {$product->count}",
-                    'payload' => json_encode($apiResponse["response"])
+                    'payload' => json_encode($apiResponse["response"]),
+                    'change_group_id' => CommonHelper::get_change_group_id_for_fbs($product->id),
+                    'product_mps_availability' => CommonHelper::get_product_mps_availability($product)
                 ]);
+                CommonHelper::update_change_group_time($change, $product->id);
 
                 $productStock->fill(['wb_fbs' => $product->count])->save();
             }

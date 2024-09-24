@@ -24,6 +24,8 @@ class ProductChange extends Model
         'description',
         'context',
         'payload',
+        'change_group_id',
+        'product_mps_availability'
     ];
 
     /**
@@ -34,5 +36,10 @@ class ProductChange extends Model
     public function product()
     {
         return $this->hasOne(Product::class, 'id', 'product_id')->first();
+    }
+
+    public function change_group()
+    {
+        return $this->hasOne(ProductChangeGroup::class, 'id', 'change_group_id')->first();
     }
 }

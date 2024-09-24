@@ -95,13 +95,16 @@ class YandexMarketHelper
                     }
 
                     if ($current_fbs_stock != $ya_fbs_stock) {
-                        ProductChange::create([
+                        $change = ProductChange::create([
                             'source' => 'Yandex.Market',
                             'product_id' => $product->id,
-                            'description' => 'FBS склад',
+                            'description' => 'FBS склад<br>YANDEX ➞ CRM',
                             'context' => "{$current_fbs_stock} ➞ {$ya_fbs_stock}",
-                            'payload' => isset($apiCard->warehouses) ?? json_encode($apiCard->warehouses)
+                            'payload' => property_exists($apiCard, 'warehouses') ? json_encode($apiCard->warehouses) : null,
+                            'change_group_id' => CommonHelper::get_change_group_id_for_fbs($product->id),
+                            'product_mps_availability' => CommonHelper::get_product_mps_availability($product)
                         ]);
+                        CommonHelper::update_change_group_time($change, $product->id);
 
                         if (CommonHelper::zero_product_stock_became_greater($current_fbs_stock, $ya_fbs_stock)) {
                             CommonHelper::notify_about_zero_product_stock_became_greater("YM", $product->article, $ya_fbs_stock);
@@ -109,24 +112,30 @@ class YandexMarketHelper
 
                         $updated_product_stock = $product->count - ($current_fbs_stock - $ya_fbs_stock);
 
-                        ProductChange::create([
+                        $change = ProductChange::create([
                             'source' => 'CRM',
                             'product_id' => $product->id,
-                            'description' => 'Остаток',
+                            'description' => 'Остаток<br>YANDEX ➞ CRM',
                             'context' => "{$product->count} ➞ {$updated_product_stock}",
+                            'change_group_id' => CommonHelper::get_change_group_id_for_fbs($product->id),
+                            'product_mps_availability' => CommonHelper::get_product_mps_availability($product)
                         ]);
+                        CommonHelper::update_change_group_time($change, $product->id);
 
                         $product->fill(['count' => $updated_product_stock])->save();
                     }
 
                     if ($current_fbs_reserved_stock != $ya_fbs_reserved) {
-                        ProductChange::create([
+                        $change = ProductChange::create([
                             'source' => 'Yandex.Market',
                             'product_id' => $product->id,
-                            'description' => 'FBS Резерв',
+                            'description' => 'FBS Резерв<br>YANDEX ➞ CRM',
                             'context' => "{$current_fbs_reserved_stock} ➞ {$ya_fbs_reserved}",
-                            'payload' => isset($apiCard->warehouses) ?? json_encode($apiCard->warehouses)
+                            'payload' => property_exists($apiCard, 'warehouses') ? json_encode($apiCard->warehouses) : null,
+                            'change_group_id' => CommonHelper::get_change_group_id_for_fbs($product->id),
+                            'product_mps_availability' => CommonHelper::get_product_mps_availability($product)
                         ]);
+                        CommonHelper::update_change_group_time($change, $product->id);
                     }
 
                     $stocks->yandex_market_fbs = $ya_fbs_stock;
@@ -234,13 +243,16 @@ class YandexMarketHelper
                     CommonHelper::notify_about_zero_product_stock_became_greater("YM", $product->article, $product->count);
                 }
 
-                ProductChange::create([
+                $change = ProductChange::create([
                     'source' => 'CRM',
                     'product_id' => $product->id,
-                    'description' => 'FBS склад (YM)',
+                    'description' => 'FBS склад (YM)<br>CRM ➞ YANDEX',
                     'context' => "{$productStock->yandex_market_fbs} ➞ {$product->count}",
-                    'payload' => json_encode($apiResponse["response"])
+                    'payload' => json_encode($apiResponse["response"]),
+                    'change_group_id' => CommonHelper::get_change_group_id_for_fbs($product->id),
+                    'product_mps_availability' => CommonHelper::get_product_mps_availability($product)
                 ]);
+                CommonHelper::update_change_group_time($change, $product->id);
 
                 $productStock->fill(['yandex_market_fbs' => $product->count])->save();
             }

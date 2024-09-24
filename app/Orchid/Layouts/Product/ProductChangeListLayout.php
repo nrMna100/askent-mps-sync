@@ -17,9 +17,9 @@ class ProductChangeListLayout extends Table
      *
      * @var string
      */
-    protected $target = 'updates';
+    protected $target = 'changes';
 
-    protected $template = 'product.changes_table';
+    protected $template = 'product.changes_table_without_pagination';
 
     /**
      * Get the table cells to be displayed.
@@ -41,11 +41,9 @@ class ProductChangeListLayout extends Table
 
                     return $source;
                 })
-                ->width(100)
                 ->align(TD::ALIGN_CENTER)
                 ->style('background-color: transparent; font-weight: 700'),
-            TD::make('created_at', 'Время')
-                ->width(150)
+            TD::make('created_at', 'Время создания')
                 ->render(function ($update) {
                     $date = Carbon::parse($update->created_at, 'Europe/Moscow');
                     return sprintf('<time class="mb-0 text-capitalize">%s<span class="text-muted d-block">%s</span></time>',
@@ -53,19 +51,22 @@ class ProductChangeListLayout extends Table
                         $date->translatedFormat('D, H:i:s.v'),
                     );
                 }),
-            TD::make('product_id', 'Продукт')
-                ->render(function ($change) {
-                    return $change->product()?->article;
-                }),
             TD::make('description', 'Описание')
-                ->width(200)
-                ->alignRight(),
+                ->render(fn($change) => $change->description),
             TD::make('context', 'Изменения')
                 ->render(function ($change) {
                     return $change->context;
-                })
-                ->width(300)
-                ->alignRight(),
+                }),
+            TD::make('product_mps_availability', 'Доступность товара')
+                ->render(function ($change) {
+                    if (is_null($change->product_mps_availability)) return null;
+
+                    $decoded_product_mps_availability = json_decode($change->product_mps_availability);
+                    $data = "<span class='text-muted d-block'><span class='" . ($decoded_product_mps_availability->wb ? 'text-success' : 'text-danger') . "'>●</span> - WB</span>";
+                    $data .= "<span class='text-muted d-block'><span class='" . ($decoded_product_mps_availability->ozon ? 'text-success' : 'text-danger') . "'>●</span> - OZON</span>";
+                    $data .= "<span class='text-muted d-block'><span class='" . ($decoded_product_mps_availability->yandex ? 'text-success' : 'text-danger') . "'>●</span> - YM</span>";
+                    return $data;
+                }),
             TD::make('payload', 'Ответ API')
                 ->render(function ($change) {
                     if ($change->payload) {
@@ -80,8 +81,6 @@ class ProductChangeListLayout extends Table
 
                     return null;
                 })
-                ->width(150)
-                ->alignRight(),
         ];
     }
 }

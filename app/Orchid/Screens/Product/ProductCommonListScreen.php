@@ -9,6 +9,7 @@ use App\Helpers\YandexMarketHelper;
 use App\Models\OrderSource;
 use App\Models\Product;
 use App\Models\ProductChange;
+use App\Models\ProductChangeGroup;
 use App\Models\ProductStock;
 use App\Orchid\Classes\PricesManager;
 use App\Orchid\Fields\LinkWithHTML;
@@ -297,8 +298,16 @@ class ProductCommonListScreen extends Screen
             'yandex_market_fbs' => (int)$stock->yandex_market_fbs,
         ];
         $updates = [];
+        $change_group = null;
 
         if ($product->count != $request->product['count']) {
+            if (is_null($change_group)) {
+                $change_group = ProductChangeGroup::create([
+                    'product_id' => $product->id,
+                    'description' => 'Ручное изменение остатков FBS',
+                ]);
+            }
+
             $updates["count"] = [
                 'is_updated' => true,
                 'message' => 'Общий остаток успешно обновлен'
@@ -310,8 +319,9 @@ class ProductCommonListScreen extends Screen
                 'source' => 'user',
                 'source_detailed' => User::find(Auth::id())->name,
                 'product_id' => $product->id,
-                'description' => 'Управление остатками',
-                'context' => "Кол-во: {$current_stock->count} ➞ {$request->product['count']}",
+                'description' => 'Управление остатками<br>Клиент ➞ CRM',
+                'context' => "{$current_stock->count} ➞ {$request->product['count']}",
+                'change_group_id' => $change_group->id
             ]);
         }
 
@@ -327,6 +337,13 @@ class ProductCommonListScreen extends Screen
                 );
 
                 if (CommonHelper::response_is_ok($apiResponse["status_code"]) && $apiResponse["response"]?->result[0]->updated) {
+                    if (is_null($change_group)) {
+                        $change_group = ProductChangeGroup::create([
+                            'product_id' => $product->id,
+                            'description' => 'Ручное изменение остатков FBS',
+                        ]);
+                    }
+
                     $updates["ozon"] = [
                         'is_updated' => true,
                         'message' => 'Остаток OZON (FBS) успешно обновлен'
@@ -338,9 +355,10 @@ class ProductCommonListScreen extends Screen
                         'source' => 'user',
                         'source_detailed' => User::find(Auth::id())->name,
                         'product_id' => $product->id,
-                        'description' => 'Управление остатками',
-                        'context' => "OZON (FBS): {$current_stock->ozon_fbs} ➞ {$request->product['ozon_fbs']}",
-                        'payload' => json_encode($apiResponse["response"])
+                        'description' => 'Управление остатками<br>Клиент ➞ OZON (FBS)',
+                        'context' => "{$current_stock->ozon_fbs} ➞ {$request->product['ozon_fbs']}",
+                        'payload' => json_encode($apiResponse["response"]),
+                        'change_group_id' => $change_group->id
                     ]);
                 } else {
                     $updates["ozon"] = [
@@ -367,6 +385,13 @@ class ProductCommonListScreen extends Screen
                 );
 
                 if (CommonHelper::response_is_ok($apiResponse["status_code"])) {
+                    if (is_null($change_group)) {
+                        $change_group = ProductChangeGroup::create([
+                            'product_id' => $product->id,
+                            'description' => 'Ручное изменение остатков FBS',
+                        ]);
+                    }
+
                     $updates["wb"] = [
                         'is_updated' => true,
                         'message' => 'Остаток WB (FBS) успешно обновлен'
@@ -378,9 +403,10 @@ class ProductCommonListScreen extends Screen
                         'source' => 'user',
                         'source_detailed' => User::find(Auth::id())->name,
                         'product_id' => $product->id,
-                        'description' => 'Управление остатками',
-                        'context' => "WB (FBS): {$current_stock->wb_fbs} ➞ {$request->product['wb_fbs']}",
-                        'payload' => json_encode($apiResponse["response"])
+                        'description' => 'Управление остатками<br>Клиент ➞ WB (FBS)',
+                        'context' => "{$current_stock->wb_fbs} ➞ {$request->product['wb_fbs']}",
+                        'payload' => json_encode($apiResponse["response"]),
+                        'change_group_id' => $change_group->id
                     ]);
                 } else {
                     $updates["wb"] = [
@@ -407,6 +433,13 @@ class ProductCommonListScreen extends Screen
                 );
 
                 if (CommonHelper::response_is_ok($apiResponse["status_code"])) {
+                    if (is_null($change_group)) {
+                        $change_group = ProductChangeGroup::create([
+                            'product_id' => $product->id,
+                            'description' => 'Ручное изменение остатков FBS',
+                        ]);
+                    }
+
                     $updates["yandex"] = [
                         'is_updated' => true,
                         'message' => 'Остаток YM (FBS) успешно обновлен'
@@ -417,9 +450,10 @@ class ProductCommonListScreen extends Screen
                         'source' => 'user',
                         'source_detailed' => User::find(Auth::id())->name,
                         'product_id' => $product->id,
-                        'description' => 'Управление остатками',
-                        'context' => "YM (FBS): {$current_stock->yandex_market_fbs} ➞ {$request->product['yandex_market_fbs']}",
-                        'payload' => json_encode($apiResponse["response"])
+                        'description' => 'Управление остатками<br>Клиент ➞ YM (FBS)',
+                        'context' => "{$current_stock->yandex_market_fbs} ➞ {$request->product['yandex_market_fbs']}",
+                        'payload' => json_encode($apiResponse["response"]),
+                        'change_group_id' => $change_group->id
                     ]);
                 } else {
                     $updates["yandex"] = [

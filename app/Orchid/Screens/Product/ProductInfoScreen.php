@@ -7,10 +7,12 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductAvailability;
 use App\Models\ProductChange;
+use App\Models\ProductChangeGroup;
 use App\Models\ProductCode;
 use App\Models\ProductPrice;
 use App\Models\ProductStock;
 use App\Orchid\Layouts\Product\ProductChangeListLayout;
+use App\Orchid\Layouts\Product\ProductChangeListLayoutUngrouped;
 use Illuminate\Support\Carbon;
 use Orchid\Screen\Action;
 use Orchid\Screen\Actions\Link;
@@ -60,7 +62,8 @@ class ProductInfoScreen extends Screen
 
         return [
             'product' => $product,
-            'updates' => ProductChange::where('product_id', $product_id)->defaultSort('created_at', 'DESC')->paginate(20),
+            'groups' => ProductChangeGroup::where('product_id', $product_id)->defaultSort('updated_at', 'DESC')->paginate(20),
+            'updates' => ProductChange::where('product_id', $product_id)->defaultSort('updated_at', 'DESC')->paginate(20),
             'orders' => Order::where('product_barcode', $orderBarcode)->defaultSort('external_created_at', 'DESC')->paginate(20),
             'product_availability' => ProductAvailability::where('product_id', $product_id)->paginate(1),
             'product_codes' => ProductCode::where('product_id', $product_id)->paginate(1),
@@ -106,6 +109,12 @@ class ProductInfoScreen extends Screen
                 ->size(Modal::SIZE_LG)
                 ->withoutApplyButton()
                 ->title('Информация о заказе'),
+            Layout::modal('changesDetailsModal', [
+                ProductChangeListLayout::class,
+            ])
+                ->async('asyncGetChangesDetails')
+                ->size(Modal::SIZE_LG)
+                ->withoutApplyButton(),
             Layout::modal('payloadModal', [
                 Layout::rows([
                     Code::make('payload')
@@ -156,7 +165,46 @@ class ProductInfoScreen extends Screen
                     Sight::make('gender', 'Пол'),
                 ]),
                 Layout::accordion([
-                    'История изменений' => ProductChangeListLayout::class,
+                    'Сгруппированная история изменений' => Layout::table('groups', [
+                        TD::make('updated_at', 'Дата обновления')
+                            ->width(160)
+                            ->render(function ($update) {
+                                $date = \Carbon\Carbon::parse($update->updated_at, 'Europe/Moscow');
+                                return sprintf('<time class="mb-0 text-capitalize">%s<span class="text-muted d-block">%s</span></time>',
+                                    $date->translatedFormat('M j, Y'),
+                                    $date->translatedFormat('D, H:i:s'),
+                                );
+                            }),
+                        TD::make('created_at', 'Дата создания')
+                            ->width(150)
+                            ->render(function ($update) {
+                                $date = Carbon::parse($update->created_at, 'Europe/Moscow');
+                                return sprintf('<time class="mb-0 text-capitalize">%s<span class="text-muted d-block">%s</span></time>',
+                                    $date->translatedFormat('M j, Y'),
+                                    $date->translatedFormat('D, H:i:s'),
+                                );
+                            }),
+                        TD::make('product_id', 'Продукт')
+                            ->render(function ($group) {
+                                return $group->product()?->article;
+                            }),
+                        TD::make('description', 'Описание')
+                            ->width(200),
+                        TD::make('details', 'Подробности')
+                            ->render(function ($group) {
+                                return ModalToggle::make()
+                                    ->modal('changesDetailsModal')
+                                    ->icon('eye')
+                                    ->modalTitle("Подробности товара «{$group->product()?->article}»")
+                                    ->asyncParameters([
+                                        'id' => $group->id
+                                    ]);
+                            })
+                            ->width(150)
+                            ->alignRight(),
+
+                    ]),
+                    'Несгруппированная история изменений' => ProductChangeListLayoutUngrouped::class,
                     'Список заказов' => [
                         Layout::table('orders', [
                             TD::make('product', 'Товар')
@@ -350,6 +398,14 @@ class ProductInfoScreen extends Screen
 
         return [
             'payload' => json_encode(json_decode($change->payload), JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT),
+            'product' => $product
+        ];
+    }
+
+    public function asyncGetChangesDetails(string $id, Product $product): array
+    {
+        return [
+            'changes' => ProductChange::defaultSort('updated_at', 'DESC')->where('change_group_id', $id)->get(),
             'product' => $product
         ];
     }

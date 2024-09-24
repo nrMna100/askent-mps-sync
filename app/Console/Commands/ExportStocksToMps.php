@@ -9,8 +9,8 @@ use App\Helpers\WildberriesHelper;
 use App\Helpers\YandexMarketHelper;
 use App\Models\OrderSource;
 use App\Models\Product;
+use App\Models\ProductChangeGroupTemp;
 use App\Models\ProductStock;
-use App\Orchid\Screens\Product\ProductAvailabilityListScreen;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
@@ -77,6 +77,8 @@ class ExportStocksToMps extends Command
                         $tg->sendMessage(CommonHelper::write_error($e), config('services.telegram.groups.errors.id'));
                     }
                 }
+
+                ProductChangeGroupTemp::where("change_group_id", CommonHelper::get_change_group_id_for_fbs($product->id))->delete();
             }
         }
     }
