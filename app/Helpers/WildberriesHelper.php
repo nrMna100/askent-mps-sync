@@ -171,7 +171,7 @@ class WildberriesHelper
                                         'change_group_id' => CommonHelper::get_change_group_id_for_fbs($product->id),
                                         'product_mps_availability' => CommonHelper::get_product_mps_availability($product)
                                     ]);
-                                    CommonHelper::update_change_group_time($change, $product->id);
+                                    CommonHelper::update_change_group_time_for_fbs($change, $product->id);
 
                                     if (CommonHelper::zero_product_stock_became_greater($current_stock, $stock->amount)) {
                                         CommonHelper::notify_about_zero_product_stock_became_greater("WB", $product->article, $stock->amount);
@@ -188,7 +188,7 @@ class WildberriesHelper
                                     'change_group_id' => CommonHelper::get_change_group_id_for_fbs($product->id),
                                     'product_mps_availability' => CommonHelper::get_product_mps_availability($product)
                                 ]);
-                                CommonHelper::update_change_group_time($change, $product->id);
+                                CommonHelper::update_change_group_time_for_fbs($change, $product->id);
 
                                 $product->fill(['count' => $updated_product_stock])->save();
                             }
@@ -396,7 +396,7 @@ class WildberriesHelper
                     'change_group_id' => CommonHelper::get_change_group_id_for_fbs($product->id),
                     'product_mps_availability' => CommonHelper::get_product_mps_availability($product)
                 ]);
-                CommonHelper::update_change_group_time($change, $product->id);
+                CommonHelper::update_change_group_time_for_fbs($change, $product->id);
 
                 $productStock->fill(['wb_fbs' => $product->count])->save();
             }

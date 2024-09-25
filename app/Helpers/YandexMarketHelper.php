@@ -104,7 +104,7 @@ class YandexMarketHelper
                             'change_group_id' => CommonHelper::get_change_group_id_for_fbs($product->id),
                             'product_mps_availability' => CommonHelper::get_product_mps_availability($product)
                         ]);
-                        CommonHelper::update_change_group_time($change, $product->id);
+                        CommonHelper::update_change_group_time_for_fbs($change, $product->id);
 
                         if (CommonHelper::zero_product_stock_became_greater($current_fbs_stock, $ya_fbs_stock)) {
                             CommonHelper::notify_about_zero_product_stock_became_greater("YM", $product->article, $ya_fbs_stock);
@@ -120,7 +120,7 @@ class YandexMarketHelper
                             'change_group_id' => CommonHelper::get_change_group_id_for_fbs($product->id),
                             'product_mps_availability' => CommonHelper::get_product_mps_availability($product)
                         ]);
-                        CommonHelper::update_change_group_time($change, $product->id);
+                        CommonHelper::update_change_group_time_for_fbs($change, $product->id);
 
                         $product->fill(['count' => $updated_product_stock])->save();
                     }
@@ -135,7 +135,7 @@ class YandexMarketHelper
                             'change_group_id' => CommonHelper::get_change_group_id_for_fbs($product->id),
                             'product_mps_availability' => CommonHelper::get_product_mps_availability($product)
                         ]);
-                        CommonHelper::update_change_group_time($change, $product->id);
+                        CommonHelper::update_change_group_time_for_fbs($change, $product->id);
                     }
 
                     $stocks->yandex_market_fbs = $ya_fbs_stock;
@@ -252,7 +252,7 @@ class YandexMarketHelper
                     'change_group_id' => CommonHelper::get_change_group_id_for_fbs($product->id),
                     'product_mps_availability' => CommonHelper::get_product_mps_availability($product)
                 ]);
-                CommonHelper::update_change_group_time($change, $product->id);
+                CommonHelper::update_change_group_time_for_fbs($change, $product->id);
 
                 $productStock->fill(['yandex_market_fbs' => $product->count])->save();
             }

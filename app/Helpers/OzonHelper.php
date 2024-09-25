@@ -120,7 +120,7 @@ class OzonHelper
                         'description' => 'Автоматическое изменение остатков FBO (OZON)',
                     ]);
 
-                    $change = ProductChange::create([
+                    ProductChange::create([
                         'source' => 'Ozon',
                         'product_id' => $product->id,
                         'description' => 'FBO склад<br>OZON ➞ CRM',
@@ -128,7 +128,6 @@ class OzonHelper
                         'payload' => json_encode($apiFboResponse),
                         'change_group_id' => $change_group->id
                     ]);
-                    CommonHelper::update_change_group_time($change, $product->id);
                 }
 
                 $product_stocks->ozon_fbo = $apiCardStocks["fbo_present"];
@@ -148,7 +147,7 @@ class OzonHelper
                         'change_group_id' => CommonHelper::get_change_group_id_for_fbs($product->id),
                         'product_mps_availability' => CommonHelper::get_product_mps_availability($product)
                     ]);
-                    CommonHelper::update_change_group_time($change, $product->id);
+                    CommonHelper::update_change_group_time_for_fbs($change, $product->id);
                 }
 
                 $product_stocks->ozon_fbs_reserved = $apiCardStocks["fbs_reserved"];
@@ -166,7 +165,7 @@ class OzonHelper
                         'change_group_id' => CommonHelper::get_change_group_id_for_fbs($product->id),
                         'product_mps_availability' => CommonHelper::get_product_mps_availability($product)
                     ]);
-                    CommonHelper::update_change_group_time($change, $product->id);
+                    CommonHelper::update_change_group_time_for_fbs($change, $product->id);
 
                     if (CommonHelper::zero_product_stock_became_greater($product_fbs_stocks, $product_fbs_stocks_without_reserve)) {
                         CommonHelper::notify_about_zero_product_stock_became_greater("OZON", $product->article, $product_fbs_stocks_without_reserve);
@@ -326,7 +325,7 @@ class OzonHelper
                     'change_group_id' => CommonHelper::get_change_group_id_for_fbs($product->id),
                     'product_mps_availability' => CommonHelper::get_product_mps_availability($product)
                 ]);
-                CommonHelper::update_change_group_time($change, $product->id);
+                CommonHelper::update_change_group_time_for_fbs($change, $product->id);
 
                 if ($apiResponse["response"]?->result[0]->updated) {
                     if (CommonHelper::zero_product_stock_became_greater($productStock->ozon_fbs, $product->count)) {

@@ -54,7 +54,7 @@ class CommonHelper
         $tg->sendMessage("Остаток товара «{$product_article}» на {$mp_name} стал больше 0! Текущие значение остатка равно {$update_product_count}.", config('services.telegram.groups.info.id'));
     }
 
-    public static function update_change_group_time(ProductChange $change, int $product_id): void
+    public static function update_change_group_time_for_fbs(ProductChange $change, int $product_id): void
     {
         $change_group = ProductChangeGroup::find(self::get_change_group_id_for_fbs($product_id, false));
         $change_group?->update(['updated_at' => $change->updated_at]);
