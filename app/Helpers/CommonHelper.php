@@ -60,7 +60,7 @@ class CommonHelper
         $change_group?->update(['updated_at' => $change->updated_at]);
     }
 
-    public static function get_change_group_id_for_fbs(int $product_id, bool $create_if_not_exists = true): int
+    public static function get_change_group_id_for_fbs(int $product_id, bool $create_if_not_exists = true): ?int
     {
         $change_group_id = null;
         $change_group_with_current_product_exists = false;

@@ -77,9 +77,9 @@ class ExportStocksToMps extends Command
                         $tg->sendMessage(CommonHelper::write_error($e), config('services.telegram.groups.errors.id'));
                     }
                 }
-
-                ProductChangeGroupTemp::where("change_group_id", CommonHelper::get_change_group_id_for_fbs($product->id, false))->delete();
             }
+
+            ProductChangeGroupTemp::where("change_group_id", CommonHelper::get_change_group_id_for_fbs($product->id, false))?->delete();
         }
     }
 }
