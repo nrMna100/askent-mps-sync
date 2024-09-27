@@ -87,6 +87,9 @@ class ProductListScreen extends Screen
             Link::make('Общая информация')
                 ->icon('list')
                 ->route('platform.products.common'),
+            Link::make('Сопоставить артикулы')
+                ->icon('arrow-left-right')
+                ->route('platform.products.compare_articles'),
             Link::make('Доступность товаров')
                 ->icon('arrow-left-right')
                 ->route('platform.products.product_availability'),
@@ -159,7 +162,7 @@ class ProductListScreen extends Screen
 									<tr>
 										<td>barcode</td>
 										<td>Штрихкод (строка)</td>
-										<td>Да</td>
+										<td>Нет</td>
 									</tr>
 									<tr>
 										<td>brand_id</td>
@@ -444,9 +447,6 @@ class ProductListScreen extends Screen
             if (in_array('article', $headers) === false) {
                 $error_messages[] = 'В файле не найдена обязательная колонка "article"';
             }
-            if (in_array('barcode', $headers) === false) {
-                $error_messages[] = 'В файле не найдена обязательная колонка "barcode"';
-            }
 
             if (!empty($error_messages)) {
                 Alert::view('alerts.linebreak', Color::ERROR(), [
@@ -481,12 +481,6 @@ class ProductListScreen extends Screen
                 }
                 $article = $this->processCellValue($row, $article_index);
 
-                if (is_null(Product::where('article', $article)->first()) && !$this->processCellValue($row, $barcode_index, 1)) {
-                    $skipped++;
-                    $error_row_indexes[] = $row_index;
-                    continue;
-                }
-
                 $barcode = $this->processCellValue($row, $barcode_index, 1);
                 $brand_id = $this->processCellValue($row, $brand_id_index, 1);
                 $category = $this->processCellValue($row, $category_index);
@@ -500,9 +494,12 @@ class ProductListScreen extends Screen
                 if (is_null(Product::where('article', $article)->first())) {
                     $product = Product::create([
                         'article' => $article,
-                        'barcode' => $barcode,
                     ]);
 
+                    if ($barcode) {
+                        $product->barcode = $barcode;
+                        $product_ids_for_barcode_update[] = $product->id;
+                    }
                     if ($brand_id) $product->brand_id = $brand_id;
                     if ($category) $product->category = $category;
                     if ($type) $product->type = $type;
@@ -513,15 +510,15 @@ class ProductListScreen extends Screen
                     if ($image) $product->image = $image;
 
                     $product->save();
-                    $product_ids_for_barcode_update[] = $product->id;
 
                     ProductCode::create(['product_id' => $product->id]);
                     ProductPrice::create(['product_id' => $product->id]);
                     ProductAvailability::create(['product_id' => $product->id]);
+                    ProductStock::create(['product_id' => $product->id]);
                     /* Мы не должны создавать ProductStock с остатком равным count продукта, потому что при
                     импорте кол-ва общий остаток станет равен 0, потому что при размещении товара на МП, его
-                    остаток равен 0. То есть на МП никто ничего проставляет. */
-                    ProductStock::create(['product_id' => $product->id]);
+                    остаток равен 0. То есть на МП никто ничего не проставляет. Остаток у новых товаров на МП нулевой.
+                    Клиент проставляет остатки в crm. */
                 } else {
                     $product = Product::where('article', $article)->first();
 
@@ -548,7 +545,7 @@ class ProductListScreen extends Screen
                 $toast_color = Color::WARNING();
 
                 if ($skipped) {
-                    $toast_messages[] = "Пропущено товаров - {$skipped}. Отсутствуют обязательный параметр - article или barcode у товаров со следующими индексами в таблице: " . implode(', ', $error_row_indexes);
+                    $toast_messages[] = "Пропущено товаров - {$skipped}. Отсутствует обязательный параметр - article у товаров со следующими индексами в таблице: " . implode(', ', $error_row_indexes);
                 }
                 if ($processed) {
                     $toast_messages[] = "Обработано товаров - {$processed}";
@@ -767,7 +764,7 @@ class ProductListScreen extends Screen
 
             if ($wb_helper->productExists($product)) {
                 $apiResponse = $wb_helper->setCount(
-                    $product->barcode,
+                    $product->codes()->wb_barcode,
                     (int)$request->product['wb_fbs']
                 );
 

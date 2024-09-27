@@ -17,6 +17,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('app:export-stocks-to-mps')->everyFiveMinutes();
         $schedule->command('app:import-prices-from-mps')->everyThirtyMinutes();
         $schedule->command('app:import-codes-from-mps')->daily();
+        $schedule->command('app:import-unsync-wb-codes')->daily();
     }
 
     /**
@@ -24,7 +25,7 @@ class Kernel extends ConsoleKernel
      */
     protected function commands(): void
     {
-        $this->load(__DIR__.'/Commands');
+        $this->load(__DIR__ . '/Commands');
 
         require base_path('routes/console.php');
     }

@@ -380,7 +380,7 @@ class ProductCommonListScreen extends Screen
 
             if ($wb_helper->productExists($product)) {
                 $apiResponse = $wb_helper->setCount(
-                    $product->barcode,
+                    $product->codes()->wb_barcode,
                     (int)$request->product['wb_fbs']
                 );
 

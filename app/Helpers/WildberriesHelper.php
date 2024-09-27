@@ -9,6 +9,7 @@ use App\Models\ProductChangeGroup;
 use App\Models\ProductCode;
 use App\Models\ProductPrice;
 use App\Models\ProductStock;
+use App\Models\ProductUnsyncWbCode;
 use Carbon\Carbon;
 use GuzzleHttp\Client;
 use GuzzleHttp\Psr7\Request;
@@ -520,5 +521,43 @@ class WildberriesHelper
             return json_decode($response->getBody()->getContents());
 
         return null;
+    }
+
+    public function importUnsyncCodes(): void
+    {
+        $limit = 100;
+        $total = $limit;
+        $updatedAt = null;
+        $nmID = null;
+
+        while ($limit <= $total) {
+            $apiData = $this->getNomenclatures($limit, $updatedAt, $nmID);
+
+            /*
+            Example of response:
+            {
+                "cards": [],
+                "cursor": {
+                    "nmID": 0,
+                    "total": 0
+                }
+            }
+            */
+            if (is_null($apiData) || empty($apiData->cards) || !property_exists($apiData->cursor, 'updatedAt')) break;
+
+            $total = $apiData->cursor->total;
+            $updatedAt = $apiData->cursor->updatedAt;
+            $nmID = $apiData->cursor->nmID;
+
+            foreach ($apiData->cards as $apiCard) {
+                if (is_null(ProductCode::where('wb_article', $apiCard->vendorCode)->first()) && is_null(ProductUnsyncWbCode::where('wb_article', $apiCard->vendorCode)->first())) {
+                    ProductUnsyncWbCode::create([
+                        'wb_article' => $apiCard->vendorCode,
+                        'wb_barcode' => $apiCard->sizes[0]->skus[0],
+                        'wb_id' => $apiCard->nmID
+                    ]);
+                }
+            }
+        }
     }
 }
