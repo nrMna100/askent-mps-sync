@@ -205,7 +205,7 @@ class ProductCommonListScreen extends Screen
                                     ->modal('PriceManageModal')
                                     ->modalTitle("Управление ценами товара «{$product->article}»")
                                     ->parameters([
-                                        'id' => $product->id
+                                        'id' => $product->product_id
                                     ])
                                     ->method('managePrices'),
                                 ModalToggle::make('Управление остатками')
@@ -213,7 +213,7 @@ class ProductCommonListScreen extends Screen
                                     ->modal('StockManageModal')
                                     ->modalTitle("Управление остатками товара «{$product->article}»")
                                     ->parameters([
-                                        'id' => $product->id
+                                        'id' => $product->product_id
                                     ])
                                     ->method('manageStock')
                             ]);
