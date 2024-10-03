@@ -341,6 +341,7 @@ class ProductListScreen extends Screen
                 'ya_market_old_price' => $price?->ya_market_old_price,
                 'ya_market_discount' => $price?->ya_market_discount,
                 'ya_market_price' => $price?->ya_market_price,
+                'sync_prices' => true
             ]
         ];
     }

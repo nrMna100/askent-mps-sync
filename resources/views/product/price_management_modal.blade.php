@@ -223,16 +223,51 @@
             </tr>
             </tbody>
         </table>
+        <div class="px-4 p-4">
+            <div class="form-group">
+                <label for="field-product-sync-prices" class="form-label">
+                    Вкл/выкл синхронизацию цен
+                </label>
+                <input hidden="" name="product[sync_stocks]" value="0">
+                <div class="form-check form-switch">
+                    <input id="field-product-sync-prices"
+                           value="{{$product['sync_prices'] ?? null}}"
+                           type="checkbox"
+                           class="form-check-input"
+                           novalue="0"
+                           yesvalue="1"
+                           name="product[sync_stocks]"
+                           title="Вкл/выкл синхронизацию цен"
+                           checked>
+                </div>
+            </div>
+        </div>
     </div>
 </fieldset>
 <script>
-    function update(element) {
-        let priceInputs = element.closest('tr').querySelectorAll('input.price'),
-            oldPriceInput = element.closest('tr').querySelector('input.old-price'),
-            discountInput = element.closest('tr').querySelector('input.discount');
+    const setPrice = (oldPrice, discountPrice) => Number(oldPrice.value) - Math.ceil(Number(oldPrice.value) / 100 * Number(discountPrice.value));
 
-        priceInputs.forEach((priceInput) => {
-            priceInput.value = Number(oldPriceInput.value) - Math.ceil(Number(oldPriceInput.value) / 100 * Number(discountInput.value))
-        })
+    function update(element) {
+        const row = element.closest('tr');
+        const currentOldPriceInput = row.querySelector('input.old-price');
+        const currentDiscountInput = row.querySelector('input.discount');
+
+        if (document.querySelector('#field-product-sync-prices').checked) {
+            const table = element.closest('table');
+
+            table.querySelectorAll('input.price').forEach((input) => {
+                input.value = setPrice(currentOldPriceInput, currentDiscountInput);
+            });
+            table.querySelectorAll('input.discount').forEach((input) => {
+                input.value = Number(currentDiscountInput.value)
+            });
+            table.querySelectorAll('input.old-price').forEach((input) => {
+                input.value = Number(currentOldPriceInput.value)
+            });
+        } else {
+            row.querySelectorAll('input.price').forEach((input) => {
+                input.value = setPrice(currentOldPriceInput, currentDiscountInput);
+            });
+        }
     }
 </script>
