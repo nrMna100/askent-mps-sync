@@ -62,16 +62,16 @@ class ProductAvailabilityListScreen extends Screen
             ProductAvailabilitySelection::class,
             Layout::table('product_availability', [
                 TD::make('main', 'Основные данные товара')
-                    ->render(function ($product_availability){
+                    ->render(function ($product_availability) {
                         $data = "<span class='mb-0'>Артикул 1С - " . ($product_availability->product()->article ?? 'NULL');
                         $data .= "<span class='text-muted d-block'>Штрихкод - " . ($product_availability->product()->barcode ?? 'NULL') . "</span>";
                         $data .= "</span>";
 
                         return $data;
                     }),
-                TD::make('wb', 'WB')->usingComponent(Boolean::class),
-                TD::make('ozon', 'OZON')->usingComponent(Boolean::class),
-                TD::make('yandex', 'YM')->usingComponent(Boolean::class),
+                TD::make('wb', 'WB')->usingComponent(Boolean::class)->sort(),
+                TD::make('ozon', 'OZON')->usingComponent(Boolean::class)->sort(),
+                TD::make('yandex', 'YM')->usingComponent(Boolean::class)->sort(),
                 TD::make('actions', 'Действия')
                     ->render(function ($product_availability) {
                         $list = [ModalToggle::make('Изменить доступность товара')
@@ -136,7 +136,7 @@ class ProductAvailabilityListScreen extends Screen
         }
     }
 
-    public function asyncGetProductAvailability(Request $request):array
+    public function asyncGetProductAvailability(Request $request): array
     {
         $product_availability = ProductAvailability::find($request->id);
 
@@ -144,18 +144,18 @@ class ProductAvailabilityListScreen extends Screen
 
         return [
             'availability' => [
-                'wb'     => $product_availability->wb,
-                'ozon'   => $product_availability->ozon,
+                'wb' => $product_availability->wb,
+                'ozon' => $product_availability->ozon,
                 'yandex' => $product_availability->yandex,
             ]
         ];
     }
 
-    public function updateProductAvailability(Request $request):void
+    public function updateProductAvailability(Request $request): void
     {
         $product_availability = ProductAvailability::find($request->id);
 
-        if($product_availability) {
+        if ($product_availability) {
             $product_availability->update($request->availability);
             Alert::success('Доступность товара успешно изменена');
         } else {

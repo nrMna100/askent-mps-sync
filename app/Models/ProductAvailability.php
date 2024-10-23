@@ -24,6 +24,15 @@ class ProductAvailability extends Model
         'yandex'
     ];
 
+    /**
+     * @var array
+     */
+    protected $allowedSorts = [
+        'wb',
+        'ozon',
+        'yandex'
+    ];
+
     protected $allowedFilters = [];
 
     /**
