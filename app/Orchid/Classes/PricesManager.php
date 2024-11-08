@@ -61,7 +61,7 @@ class PricesManager
         $mp_price_name = "{$mp_access_prefix}_price";
         $mp_discount_name = "{$mp_access_prefix}_discount";
 
-        if ($this->current_price->$mp_price_name !== (is_null($this->request->product[$mp_price_name]) ? null : (int)$this->request->product[$mp_price_name])) {
+        if ($this->current_price->$mp_old_price_name !== (int)$this->request->product[$mp_old_price_name] || $this->current_price->$mp_discount_name !== (int)$this->request->product[$mp_discount_name]) {
             /* Если мы поменяли старую цену или скидку это значит, что цена изменилась. */
 
             $update_price_condition_is_satisfied = null;
