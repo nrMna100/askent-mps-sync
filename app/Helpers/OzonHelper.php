@@ -233,15 +233,15 @@ class OzonHelper
             $product = ProductCode::where('ozon_article', $apiCard->offer_id)->first()?->product();
             if (is_null($product)) continue;
 
-            $old_price = $apiCard->price;
-            $price = strlen($apiCard->marketing_price) ? $apiCard->marketing_price : $apiCard->old_price;
+            $old_price = (int)$apiCard->old_price;
+            $price = (int)$apiCard->price;
 
             $product_prices = ProductPrice::where('product_id', $product->id)->firstOrNew();
             $product_prices
                 ->fill([
                     'product_id' => $product->id,
                     'ozon_price' => $price,
-                    'ozon_discount' => round(($old_price - $price) * 100 / $old_price),
+                    'ozon_discount' => $old_price > 0 ? round(($old_price - $price) * 100 / $old_price) : 0,
                     'ozon_old_price' => $old_price
                 ])
                 ->save();

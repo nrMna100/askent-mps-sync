@@ -100,7 +100,7 @@ class PricesManager
 
                         $price_is_updated_on_mp = $wb_helper->setPrice(
                             (int)$this->product->codes()->wb_id,
-                            (int)$this->request->product['wb_price'],
+                            (int)$this->request->product['wb_old_price'],
                             (int)$this->request->product['wb_discount']
                         );
 

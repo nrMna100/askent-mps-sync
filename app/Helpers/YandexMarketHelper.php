@@ -180,30 +180,52 @@ class YandexMarketHelper
 
     public function importPricesFromMps(): void
     {
-        DB::table('product_codes')->orderBy('id')
-            ->chunk(500, function (Collection $product_codes) {
-                $apiData = $this->getProductReports(
-                    $product_codes
-                        ->where('yandex_sku', '!=', null)
-                        ->pluck('yandex_sku')
-                        ->toArray()
-                );
+        $page_token = null;
+        do {
+            $apiData = $this->getProducts(200, $page_token);
 
-                if (is_null($apiData)) return;
+            if (is_null($apiData)) break;
 
-                foreach ($apiData as $apiCard) {
-                    $product = ProductCode::where('yandex_sku', $apiCard->shopSku)->first()?->product();
-                    if (is_null($product)) continue;
+            $page_token = property_exists($apiData->result->paging, 'nextPageToken') ? $apiData->result->paging->nextPageToken : null;
 
-                    $product_prices = ProductPrice::where('product_id', $product->id)->firstOrNew();
-                    $product_prices
-                        ->fill([
-                            'product_id' => $product->id,
-                            'ya_market_price' => property_exists($apiCard, 'price') ? $apiCard->price : null,
-                        ])
-                        ->save();
-                }
-            });
+            foreach ($apiData->result->offerMappings as $apiCard) {
+                $product = ProductCode::where('yandex_sku', $apiCard->offer->offerId)->first()?->product();
+                if (is_null($product) || !property_exists($apiCard->offer, 'basicPrice')) continue;
+
+                $old_price = property_exists($apiCard->offer->basicPrice, 'discountBase') ? $apiCard->offer->basicPrice->discountBase : 0;
+                $price = $apiCard->offer->basicPrice->value;
+
+                $product_prices = ProductPrice::where('product_id', $product->id)->firstOrNew();
+                $product_prices
+                    ->fill([
+                        'product_id' => $product->id,
+                        'ya_market_price' => $price,
+                        'ya_market_discount' => $old_price > 0 ? round(($old_price - $price) * 100 / $old_price) : 0,
+                        'ya_market_old_price' => $old_price
+                    ])
+                    ->save();
+            }
+        } while (!is_null($page_token));
+    }
+
+    public function getProducts(int $limit, ?string $page_token = null): ?object
+    {
+        /* https://yandex.ru/dev/market/partner-api/doc/ru/reference/business-assortment/getOfferMappings */
+        /* Из документации: Лимит: 600 запросов в минуту, не более 200 товаров в одном запросе */
+        $client = new Client();
+        $headers = [
+            'Authorization' => $this->token,
+            'Content-Type' => 'application/json'
+        ];
+
+        $request = new Request('POST', "{$this->endpoint}/businesses/{$this->business_id}/offer-mappings?limit={$limit}&page_token={$page_token}", $headers);
+        $response = $client->sendAsync($request)->wait();
+
+        if ($response->getStatusCode() >= 200 && $response->getStatusCode() <= 299) {
+            return json_decode($response->getBody()->getContents());
+        }
+
+        return null;
     }
 
     public function getProduct(string $offerId): ?object
@@ -347,26 +369,6 @@ class YandexMarketHelper
                 }
             }
         } while (!is_null($page_token));
-    }
-
-    public function getProducts(int $limit, ?string $page_token = null): ?object
-    {
-        /* https://yandex.ru/dev/market/partner-api/doc/ru/reference/business-assortment/getOfferMappings */
-        /* Из документации: Лимит: 600 запросов в минуту, не более 200 товаров в одном запросе */
-        $client = new Client();
-        $headers = [
-            'Authorization' => $this->token,
-            'Content-Type' => 'application/json'
-        ];
-
-        $request = new Request('POST', "{$this->endpoint}/businesses/{$this->business_id}/offer-mappings?limit={$limit}&page_token={$page_token}", $headers);
-        $response = $client->sendAsync($request)->wait();
-
-        if ($response->getStatusCode() >= 200 && $response->getStatusCode() <= 299) {
-            return json_decode($response->getBody()->getContents());
-        }
-
-        return null;
     }
 
     /**
