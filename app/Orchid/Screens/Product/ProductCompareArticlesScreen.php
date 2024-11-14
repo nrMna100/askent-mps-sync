@@ -81,7 +81,7 @@ class ProductCompareArticlesScreen extends Screen
             return;
         }
 
-
+        $product->update(['barcode' => $product_unsync_wb_article->wb_barcode]);
         $product->codes()->update([
             'wb_article' => $product_unsync_wb_article->wb_article,
             'wb_barcode' => $product_unsync_wb_article->wb_barcode,
