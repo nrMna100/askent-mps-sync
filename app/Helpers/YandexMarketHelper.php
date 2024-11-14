@@ -346,24 +346,30 @@ class YandexMarketHelper
             foreach ($apiData->result->offerMappings as $apiCard) {
                 if ($product_ids) {
                     foreach ($product_ids as $product_id) {
-                        $product = Product::where('id', $product_id)->where('barcode', $apiCard->offer->barcodes[0] ?? null)->first();
+                        $api_barcode = $apiCard->offer->barcodes[0] ?? null;
+                        if (is_null($api_barcode)) continue;
+
+                        $product = Product::where('id', $product_id)->where('barcode', $api_barcode)->first();
 
                         if (is_null($product)) continue;
 
                         $product->codes()->fill([
                             'yandex_article' => property_exists($apiCard->offer, 'vendorCode') ? $apiCard->offer->vendorCode : null,
-                            'yandex_barcode' => $apiCard->offer->barcodes[0] ?? null,
+                            'yandex_barcode' => $api_barcode,
                             'yandex_sku' => $apiCard->offer->offerId,
                         ])->save();
                     }
                 } else {
-                    $product = Product::where('barcode', $apiCard->offer->barcodes[0] ?? null)->first();
+                    $api_barcode = $apiCard->offer->barcodes[0] ?? null;
+                    if (is_null($api_barcode)) continue;
+
+                    $product = Product::where('barcode', $api_barcode)->first();
 
                     if (is_null($product)) continue;
 
                     $product->codes()->fill([
                         'yandex_article' => property_exists($apiCard->offer, 'vendorCode') ? $apiCard->offer->vendorCode : null,
-                        'yandex_barcode' => $apiCard->offer->barcodes[0] ?? null,
+                        'yandex_barcode' => $api_barcode,
                         'yandex_sku' => $apiCard->offer->offerId,
                     ])->save();
                 }
