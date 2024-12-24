@@ -270,6 +270,7 @@ class ProductInfoScreen extends Screen
                                     $data = "<span class='mb-0'>Артикул (offer_id) - " . ($product_code->ozon_article ?? 'NULL');
                                     $data .= "<span class='text-muted d-block'>Штрихкод (barcode) - " . ($product_code->ozon_barcode ?? 'NULL') . "</span>";
                                     $data .= "<span class='text-muted d-block'>ID (product_id) - " . ($product_code->ozon_id ?? 'NULL') . "</span>";
+                                    $data .= "<span class='text-muted d-block'>SKU - " . ($product_code->ozon_sku ?? 'NULL') . "</span>";
                                     $data .= "</span>";
 
                                     return $data;

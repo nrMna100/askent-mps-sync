@@ -79,17 +79,17 @@ class OzonHelper
     {
         $limit = 1000;
         $total = $limit;
-        $lastId = null;
+        $cursor = null;
 
         while ($limit <= $total) {
-            $apiData = $this->getProductInfoStocks($limit, $lastId);
+            $apiData = $this->getProductInfoStocks($limit, $cursor);
 
             if (is_null($apiData)) break;
 
-            $total = $apiData->result->total;
-            $lastId = $apiData->result->last_id;
+            $total = $apiData->total;
+            $cursor = $apiData->cursor;
 
-            foreach ($apiData->result->items as $apiCard) {
+            foreach ($apiData->items as $apiCard) {
                 $product_codes = ProductCode::where('ozon_article', $apiCard->offer_id)->first();
                 if (is_null($product_codes)) continue;
 
@@ -98,6 +98,8 @@ class OzonHelper
 
                 $product_stocks = ProductStock::where('product_id', $product->id)->first();
                 if (is_null($product_stocks)) continue;
+
+                if (empty($apiCard->stocks)) continue;
 
                 $apiCardStocks = [];
                 $apiFbsResponse = null;
@@ -114,7 +116,7 @@ class OzonHelper
                     }
                 }
 
-                if ($product_stocks->ozon_fbo !== $apiCardStocks["fbo_present"]) {
+                if (array_key_exists('fbo_present', $apiCardStocks) && $product_stocks->ozon_fbo !== $apiCardStocks["fbo_present"]) {
                     $change_group = ProductChangeGroup::create([
                         'product_id' => $product->id,
                         'description' => 'Автоматическое изменение остатков FBO (OZON)',
@@ -128,12 +130,12 @@ class OzonHelper
                         'payload' => json_encode($apiFboResponse),
                         'change_group_id' => $change_group->id
                     ]);
+
+                    $product_stocks->ozon_fbo = $apiCardStocks["fbo_present"];
+                    $product_stocks->save();
                 }
 
-                $product_stocks->ozon_fbo = $apiCardStocks["fbo_present"];
-                $product_stocks->save();
-
-                if (!$this->productIsAvailable($product)) continue;
+                if (!array_key_exists('fbs_present', $apiCardStocks) || !array_key_exists('fbs_reserved', $apiCardStocks) || !$this->productIsAvailable($product)) continue;
 
                 $product_fbs_stocks = $product_stocks->ozon_fbs ?? 0;
 
@@ -191,9 +193,9 @@ class OzonHelper
         }
     }
 
-    public function getProductInfoStocks(int $limit, ?string $lastId = null): ?object
+    public function getProductInfoStocks(int $limit, ?string $cursor = null): ?object
     {
-        /* https://docs.ozon.ru/api/seller/#operation/ProductAPI_GetProductInfoStocksV3 */
+        /* https://docs.ozon.ru/api/seller/#operation/ProductAPI_GetProductInfoStocks */
         /* Из документации: Количество значений на странице. Минимум — 1, максимум — 1000. */
         $client = new Client();
         $headers = [
@@ -205,10 +207,10 @@ class OzonHelper
                 'visibility' => 'All'
             ],
             'limit' => $limit,
-            'last_id' => $lastId
+            'cursor' => $cursor
         ]);
 
-        $request = new Request('POST', "{$this->endpoint}/v3/product/info/stocks", $headers, $body);
+        $request = new Request('POST', "{$this->endpoint}/v4/product/info/stocks", $headers, $body);
         $response = $client->sendAsync($request)->wait();
 
         if ($response->getStatusCode() >= 200 && $response->getStatusCode() <= 299) {
@@ -290,7 +292,7 @@ class OzonHelper
      */
     public function getProductsInfo(array $products_ids): ?array
     {
-        /* https://docs.ozon.ru/api/seller/#operation/ProductAPI_GetProductInfoListV2 */
+        /* https://docs.ozon.ru/api/seller/#operation/ProductAPI_GetProductInfoList */
         $client = new Client();
         $headers = [
             'Client-Id' => $this->client_id,
@@ -300,11 +302,11 @@ class OzonHelper
             'product_id' => $products_ids
         ]);
 
-        $request = new Request('POST', "{$this->endpoint}/v2/product/info/list", $headers, $body);
+        $request = new Request('POST', "{$this->endpoint}/v3/product/info/list", $headers, $body);
         $response = $client->sendAsync($request)->wait();
 
         if ($response->getStatusCode() >= 200 && $response->getStatusCode() <= 299) {
-            return json_decode($response->getBody()->getContents())?->result?->items;
+            return json_decode($response->getBody()->getContents())?->items;
         }
 
         return null;
@@ -423,31 +425,37 @@ class OzonHelper
         if (is_null($apiData)) return;
 
         foreach ($apiData as $apiCard) {
+            if (empty($apiCard->barcodes)) continue;
+
             if ($product_ids) {
                 foreach ($product_ids as $product_id) {
-                    $product = Product::where('id', $product_id)->where('barcode', $apiCard->barcode)->first();
+                    $product = Product::where('id', $product_id)->where('barcode', $apiCard->barcodes[0])->first();
 
                     if (is_null($product)) continue;
 
-                    $product->codes()->fill([
-                        'ozon_sku' => $apiCard->sku,
-                    ])->save();
+                    foreach ($apiCard->sources as $source) {
+                        if ($source->source === "sds") {
+                            $product->codes()->fill(['ozon_sku' => $source->sku])->save();
+                        }
+                    }
                 }
             } else {
-                $product = Product::where('barcode', $apiCard->barcode)->first();
+                $product = Product::where('barcode', $apiCard->barcodes[0])->first();
 
                 if (is_null($product)) continue;
 
-                $product->codes()->fill([
-                    'ozon_sku' => $apiCard->sku,
-                ])->save();
+                foreach ($apiCard->sources as $source) {
+                    if ($source->source === "sds") {
+                        $product->codes()->fill(['ozon_sku' => $source->sku])->save();
+                    }
+                }
             }
         }
     }
 
     public function getProductAttributes(int $limit, ?string $lastId = null): ?object
     {
-        /* https://docs.ozon.ru/api/seller/#operation/ProductAPI_GetProductAttributesV3 */
+        /* https://docs.ozon.ru/api/seller/#operation/ProductAPI_GetProductAttributesV4 */
         /* Из документации: Количество значений на странице. Минимум — 1, максимум — 1000. */
         $client = new Client();
         $headers = [
@@ -462,35 +470,7 @@ class OzonHelper
             'last_id' => $lastId
         ]);
 
-        $request = new Request('POST', "{$this->endpoint}/v3/products/info/attributes", $headers, $body);
-        $response = $client->sendAsync($request)->wait();
-
-        if ($response->getStatusCode() >= 200 && $response->getStatusCode() <= 299) {
-            return json_decode($response->getBody()->getContents());
-        }
-
-        return null;
-    }
-
-    public function getProductAttribute(string $ozon_id): ?object
-    {
-        /* https://docs.ozon.ru/api/seller/#operation/ProductAPI_GetProductAttributesV3 */
-        $client = new Client();
-        $headers = [
-            'Client-Id' => $this->client_id,
-            'Api-Key' => $this->token
-        ];
-        $body = json_encode([
-            'filter' => [
-                'product_id' => [
-                    $ozon_id
-                ],
-                'visibility' => 'All'
-            ],
-            'limit' => 1,
-        ]);
-
-        $request = new Request('POST', "{$this->endpoint}/v3/products/info/attributes", $headers, $body);
+        $request = new Request('POST', "{$this->endpoint}/v4/product/info/attributes", $headers, $body);
         $response = $client->sendAsync($request)->wait();
 
         if ($response->getStatusCode() >= 200 && $response->getStatusCode() <= 299) {
