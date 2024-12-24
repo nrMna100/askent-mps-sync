@@ -11,6 +11,7 @@ use App\Models\OrderSource;
 use App\Models\Product;
 use App\Models\ProductChangeGroupTemp;
 use App\Models\ProductStock;
+use App\Models\ProductStocksPending;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
@@ -46,6 +47,10 @@ class ExportStocksToMps extends Command
             $product = Product::find($productStock->product_id);
 
             if (is_null($product) || $product->availability()->isCompletelyTurnedOff()) continue;
+
+            $product_stocks_pending = ProductStocksPending::where('product_id', $product->id)->first();
+
+            if (is_null($product_stocks_pending) || !$product_stocks_pending->allAvailableProductsAreUpdated()) continue;
 
             foreach (OrderSource::all() as $source) {
                 if ($source->name === 'WildBerries') {

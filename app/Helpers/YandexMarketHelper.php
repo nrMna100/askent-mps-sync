@@ -8,11 +8,14 @@ use App\Models\ProductChange;
 use App\Models\ProductCode;
 use App\Models\ProductPrice;
 use App\Models\ProductStock;
+use App\Models\ProductStocksPending;
 use Carbon\Carbon;
 use GuzzleHttp\Client;
 use GuzzleHttp\Psr7\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class YandexMarketHelper
 {
@@ -70,6 +73,10 @@ class YandexMarketHelper
                     $product = ProductCode::where('yandex_sku', $apiCard->shopSku)->first()?->product();
                     if (is_null($product) || !$this->productIsAvailable($product)) continue;
 
+                    if ($product->barcode !== "2040145037545") {
+                        continue;
+                    }
+
                     $stocks = ProductStock::where('product_id', $product->id)->first();
                     if (is_null($stocks)) continue;
 
@@ -94,7 +101,18 @@ class YandexMarketHelper
                         }
                     }
 
+                    Log::info("current_fbs_stock " . $current_fbs_stock);
+                    Log::info("ya_fbs_stock " . $ya_fbs_stock);
                     if ($current_fbs_stock != $ya_fbs_stock) {
+                        ProductStocksPending::updateOrCreate(
+                            ['product_id' => $product->id],
+                            ['yandex_market_mp_stock' => $ya_fbs_stock]
+                        );
+
+                        if (!$this->productStocksAreUpdated($product->id)) {
+                            continue;
+                        }
+
                         $change = ProductChange::create([
                             'source' => 'Yandex.Market',
                             'product_id' => $product->id,
@@ -176,6 +194,102 @@ class YandexMarketHelper
     public function productIsAvailable(Product $product): bool
     {
         return $product->availability()->yandex;
+    }
+
+    public function productStocksAreUpdated(int $product_id): bool
+    {
+        $productStock = ProductStock::where('product_id', $product_id)->first();
+        $pendingStock = ProductStocksPending::where('product_id', $product_id)->first();
+        $productCode = ProductCode::where('product_id', $product_id)->first();
+
+        if (!$productStock || !$pendingStock || !$productCode) {
+            return false;
+        }
+
+        $crmStock = $productStock->yandex_market_fbs;
+        $mpStock = $pendingStock->yandex_market_mp_stock;
+        $yandexSku = $productCode->yandex_sku;
+
+        $orders = $this->fetchYandexOrders();
+        if ($orders === null) {
+            return false;
+        }
+
+        $productOrders = $this->filterProductOrders($orders, $yandexSku);
+
+        [$ordered, $returned] = $this->calculateOrderStatusCounts($productOrders);
+
+        $mpStockAdjusted = $mpStock - $ordered + $returned;
+
+        if ($mpStockAdjusted === $crmStock) {
+            $pendingStock->update(['yandex_market_is_updated' => true]);
+            return true;
+        }
+
+        return false;
+    }
+
+    private function fetchYandexOrders(): ?array
+    {
+        $headers = [
+            'Authorization' => $this->token,
+        ];
+
+        try {
+            $response = Http::withHeaders($headers)
+                ->get("{$this->endpoint}/campaigns/{$this->campaign}/orders", [
+                    'fromDate' => Carbon::now()->subDay()->format('d-m-Y'),
+                ]);
+
+            return $response->json('orders');
+        } catch (\Exception $e) {
+            Log::error("Failed to fetch Yandex orders: " . $e->getMessage());
+            return null;
+        }
+    }
+
+    private function filterProductOrders(array $orders, string $yandexSku): array
+    {
+        $filteredOrders = [];
+
+        foreach ($orders as $order) {
+            foreach ($order['items'] as $product) {
+                if ($product['offerId'] === $yandexSku) {
+                    $filteredOrders[] = [
+                        'order_status' => $order['status'],
+                        'quantity' => $product['count'],
+                    ];
+                    break;
+                }
+            }
+        }
+
+        return $filteredOrders;
+    }
+
+    private function calculateOrderStatusCounts(array $productOrders): array
+    {
+        $orderedStatuses = [
+            'DELIVERED', 'DELIVERY', 'PICKUP', 'PROCESSING', 'PENDING',
+            'UNPAID', 'PLACING', 'RESERVED',
+        ];
+
+        $returnedStatuses = [
+            'RETURNED', 'PARTIALLY_RETURNED', 'CANCELLED',
+        ];
+
+        $ordered = 0;
+        $returned = 0;
+
+        foreach ($productOrders as $order) {
+            if (in_array($order['order_status'], $orderedStatuses)) {
+                $ordered += $order['quantity'];
+            } elseif (in_array($order['order_status'], $returnedStatuses)) {
+                $returned += $order['quantity'];
+            }
+        }
+
+        return [$ordered, $returned];
     }
 
     public function importPricesFromMps(): void

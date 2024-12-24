@@ -9,9 +9,12 @@ use App\Models\ProductChangeGroup;
 use App\Models\ProductCode;
 use App\Models\ProductPrice;
 use App\Models\ProductStock;
+use App\Models\ProductStocksPending;
 use Carbon\Carbon;
 use GuzzleHttp\Client;
 use GuzzleHttp\Psr7\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class OzonHelper
 {
@@ -156,6 +159,15 @@ class OzonHelper
                 $product_fbs_stocks_without_reserve = $apiCardStocks["fbs_present"] - $product_stocks->ozon_fbs_reserved;
 
                 if ($product_fbs_stocks !== $product_fbs_stocks_without_reserve) {
+                    ProductStocksPending::updateOrCreate(
+                        ['product_id' => $product->id],
+                        ['ozon_mp_stock' => $product_fbs_stocks_without_reserve]
+                    );
+
+                    if (!$this->productStocksAreUpdated($product->id)) {
+                        continue;
+                    }
+
                     $change = ProductChange::create([
                         'source' => 'Ozon',
                         'product_id' => $product->id,
@@ -221,6 +233,110 @@ class OzonHelper
     public function productIsAvailable(Product $product): bool
     {
         return $product->availability()->ozon;
+    }
+
+    public function productStocksAreUpdated(int $product_id): bool
+    {
+        $productStock = ProductStock::where('product_id', $product_id)->first();
+        $pendingStock = ProductStocksPending::where('product_id', $product_id)->first();
+        $productCode = ProductCode::where('product_id', $product_id)->first();
+
+        if (!$productStock || !$pendingStock || !$productCode) {
+            return false;
+        }
+
+        $crmStock = $productStock->ozon_fbs;
+        $mpStock = $pendingStock->ozon_mp_stock;
+        $ozonArticle = $productCode->ozon_article;
+
+        $orders = $this->fetchOzonOrders();
+        if ($orders === null) {
+            return false;
+        }
+
+        $productOrders = $this->filterProductOrders($orders, $ozonArticle);
+
+        [$ordered, $returned] = $this->calculateOrderStatusCounts($productOrders);
+
+        $mpStockAdjusted = $mpStock - $ordered + $returned;
+
+        if ($mpStockAdjusted === $crmStock) {
+            $pendingStock->update(['ozon_is_updated' => true]);
+            return true;
+        }
+
+        return false;
+    }
+
+    private function fetchOzonOrders(): ?array
+    {
+        $headers = [
+            'Client-Id' => $this->client_id,
+            'Api-Key' => $this->token,
+        ];
+
+        $body = [
+            'filter' => [
+                'since' => Carbon::now()->subDay()->toIso8601String(),
+                'to' => Carbon::now()->toIso8601String(),
+            ],
+            'limit' => 1000,
+        ];
+
+        try {
+            $response = Http::withHeaders($headers)
+                ->post("{$this->endpoint}/v3/posting/fbs/list", $body);
+
+            return $response->json('result.postings');
+        } catch (\Exception $e) {
+            Log::error("Failed to fetch Ozon orders: " . $e->getMessage());
+            return null;
+        }
+    }
+
+    private function filterProductOrders(array $orders, string $ozonArticle): array
+    {
+        $filteredOrders = [];
+
+        foreach ($orders as $order) {
+            foreach ($order['products'] as $product) {
+                if ($product['offer_id'] === $ozonArticle) {
+                    $filteredOrders[] = [
+                        'order_status' => $order['status'],
+                        'quantity' => $product['quantity'],
+                    ];
+                    break;
+                }
+            }
+        }
+
+        return $filteredOrders;
+    }
+
+    private function calculateOrderStatusCounts(array $productOrders): array
+    {
+        $orderedStatuses = [
+            'acceptance_in_progress', 'arbitration', 'awaiting_approve', 'awaiting_deliver',
+            'awaiting_packaging', 'awaiting_registration', 'awaiting_verification',
+            'client_arbitration', 'delivering', 'sent_by_seller',
+        ];
+
+        $returnedStatuses = [
+            'cancelled', 'not_accepted', 'cancelled_from_split_pending',
+        ];
+
+        $ordered = 0;
+        $returned = 0;
+
+        foreach ($productOrders as $order) {
+            if (in_array($order['order_status'], $orderedStatuses)) {
+                $ordered += $order['quantity'];
+            } elseif (in_array($order['order_status'], $returnedStatuses)) {
+                $returned += $order['quantity'];
+            }
+        }
+
+        return [$ordered, $returned];
     }
 
     public function importPricesFromMps(): void
