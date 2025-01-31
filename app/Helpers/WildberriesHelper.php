@@ -19,8 +19,10 @@ class WildberriesHelper
 {
 
     private string $discounts_prices_endpoint;
-    private string $suppliers_endpoint;
+    private string $marketplace_api_endpoint;
     private string $statistics_endpoint;
+
+    private string $content_api_endpoint;
     private string $token;
     private string $warehouse;
 
@@ -28,7 +30,8 @@ class WildberriesHelper
     {
         $this->token = $token;
         $this->discounts_prices_endpoint = 'https://discounts-prices-api.wb.ru';
-        $this->suppliers_endpoint = 'https://suppliers-api.wildberries.ru';
+        $this->marketplace_api_endpoint = 'https://marketplace-api.wildberries.ru';
+        $this->content_api_endpoint = 'https://content-api.wildberries.ru';
         $this->statistics_endpoint = 'https://statistics-api.wildberries.ru';
         $this->warehouse = '162167';
     }
@@ -41,7 +44,8 @@ class WildberriesHelper
      */
     public function getOrders(string $date_from = null): ?array
     {
-        /* https://openapi.wildberries.ru/statistics/api/ru/#tag/Statistika/paths/~1api~1v1~1supplier~1orders/get */
+        /* https://dev.wildberries.ru/openapi/reports/#tag/Osnovnye-otchyoty/paths/~1api~1v1~1supplier~1orders/get */
+
         $client = new Client();
         $headers = [
             'Authorization' => $this->token
@@ -64,7 +68,8 @@ class WildberriesHelper
 
     public function syncFboStocks(): void
     {
-        /* https://openapi.wildberries.ru/statistics/api/ru/#tag/Statistika/paths/~1api~1v1~1supplier~1stocks/get */
+        /* https://dev.wildberries.ru/openapi/reports/#tag/Osnovnye-otchyoty/paths/~1api~1v1~1supplier~1stocks/get */
+
         $client = new Client();
         $headers = [
             'Authorization' => $this->token
@@ -126,7 +131,8 @@ class WildberriesHelper
 
     public function syncFbsStocks(): void
     {
-        /* https://openapi.wildberries.ru/marketplace/api/ru/#tag/Ostatki/paths/~1api~1v3~1stocks~1%7BwarehouseId%7D/post */
+        /* https://dev.wildberries.ru/openapi/work-with-products/#tag/Ostatki-na-skladah-prodavca/paths/~1api~1v3~1stocks~1{warehouseId}/post */
+
         DB::table('product_codes')
             ->orderBy('id')
             ->chunk(500, function ($codes) {
@@ -143,7 +149,7 @@ class WildberriesHelper
                     'Content-Type' => 'application/json'
                 ];
                 $body = json_encode(['skus' => $wb_barcodes]);
-                $request = new Request('POST', "{$this->suppliers_endpoint}/api/v3/stocks/{$this->warehouse}", $headers, $body);
+                $request = new Request('POST', "{$this->marketplace_api_endpoint}/api/v3/stocks/{$this->warehouse}", $headers, $body);
                 $response = $client->sendAsync($request)->wait();
 
                 if ($response->getStatusCode() >= 200 && $response->getStatusCode() <= 299) {
@@ -241,7 +247,8 @@ class WildberriesHelper
      */
     public function getProducts(): ?array
     {
-        /* https://openapi.wildberries.ru/prices/api/ru/#tag/Spiski-tovarov/paths/~1api~1v2~1list~1goods~1filter/get */
+        /* https://dev.wildberries.ru/openapi/work-with-products/#tag/Ceny-i-skidki/paths/~1api~1v2~1list~1goods~1filter/get */
+
         $client = new Client();
         $headers = [
             'Authorization' => $this->token
@@ -265,7 +272,8 @@ class WildberriesHelper
      */
     public function getOrdersStatuses(array $orders_ids): ?array
     {
-        /* https://openapi.wildberries.ru/marketplace/api/ru/#tag/Sborochnye-zadaniya/paths/~1api~1v3~1orders~1status/post */
+        /* https://dev.wildberries.ru/openapi/orders-fbs/#tag/Sborochnye-zadaniya/paths/~1api~1v3~1orders~1status/post */
+
         $client = new Client();
         $headers = [
             'Authorization' => $this->token,
@@ -275,7 +283,7 @@ class WildberriesHelper
             'orders' => $orders_ids
         ]);
 
-        $request = new Request('POST', "{$this->suppliers_endpoint}/api/v3/orders/status", $headers, $body);
+        $request = new Request('POST', "{$this->marketplace_api_endpoint}/api/v3/orders/status", $headers, $body);
         $response = $client->sendAsync($request)->wait();
 
         if ($response->getStatusCode() >= 200 && $response->getStatusCode() <= 299) {
@@ -293,7 +301,8 @@ class WildberriesHelper
      */
     public function getNomenclature(string $wb_barcode): ?object
     {
-        /* https://openapi.wildberries.ru/content/api/ru/#tag/Prosmotr/paths/~1content~1v2~1get~1cards~1list/post */
+        /* https://dev.wildberries.ru/openapi/work-with-products/#tag/Kartochki-tovarov/paths/~1content~1v2~1get~1cards~1list/post */
+
         $client = new Client();
         $headers = [
             'Authorization' => $this->token
@@ -310,7 +319,7 @@ class WildberriesHelper
             ]
         ]);
 
-        $request = new Request('POST', "{$this->suppliers_endpoint}/content/v2/get/cards/list", $headers, $body);
+        $request = new Request('POST', "{$this->content_api_endpoint}/content/v2/get/cards/list", $headers, $body);
         $response = $client->sendAsync($request)->wait();
 
         if ($response->getStatusCode() >= 200 && $response->getStatusCode() <= 299) {
@@ -353,7 +362,8 @@ class WildberriesHelper
      */
     public function setPrice(int $wb_id, int $price, int $discount = 0): bool
     {
-        /* https://openapi.wildberries.ru/prices/api/ru/#tag/Ustanovka-cen-i-skidok/paths/~1api~1v2~1upload~1task/post */
+        /* https://dev.wildberries.ru/openapi/work-with-products/#tag/Ceny-i-skidki/paths/~1api~1v2~1upload~1task/post */
+
         $client = new Client();
         $headers = [
             'Authorization' => $this->token
@@ -418,7 +428,7 @@ class WildberriesHelper
      */
     public function setCount(string $barcode, int $count): array
     {
-        /* https://openapi.wildberries.ru/marketplace/api/ru/#tag/Ostatki/paths/~1api~1v3~1stocks~1%7BwarehouseId%7D/put */
+        /* https://dev.wildberries.ru/openapi/work-with-products/#tag/Ostatki-na-skladah-prodavca/paths/~1api~1v3~1stocks~1{warehouseId}/put */
 
         $headers = [
             'Authorization' => $this->token,
@@ -434,7 +444,7 @@ class WildberriesHelper
         ]);
 
         /* Even if request is OK, we still get null response */
-        return CommonHelper::get_json_decoded_response(new Request('PUT', "{$this->suppliers_endpoint}/api/v3/stocks/{$this->warehouse}", $headers, $body));
+        return CommonHelper::get_json_decoded_response(new Request('PUT', "{$this->marketplace_api_endpoint}/api/v3/stocks/{$this->warehouse}", $headers, $body));
     }
 
     public function importCodesFromMps(?array $product_ids = null): void
@@ -493,8 +503,9 @@ class WildberriesHelper
 
     public function getNomenclatures(int $limit, ?string $updatedAt = null, ?int $nmID = null): ?object
     {
-        /* https://openapi.wildberries.ru/content/api/ru/#tag/Prosmotr/paths/~1content~1v2~1get~1cards~1list/post */
+        /* https://dev.wildberries.ru/openapi/work-with-products/#tag/Kartochki-tovarov/paths/~1content~1v2~1get~1cards~1list/post */
         /* Из документации: Чтобы получить полный список номенклатур, если их больше 100, необходимо воспользоваться пагинацией. */
+
         $client = new Client();
 
         $headers = [
@@ -514,7 +525,7 @@ class WildberriesHelper
             ]
         ]);
 
-        $request = new Request('POST', "{$this->suppliers_endpoint}/content/v2/get/cards/list", $headers, $body);
+        $request = new Request('POST', "{$this->content_api_endpoint}/content/v2/get/cards/list", $headers, $body);
         $response = $client->sendAsync($request)->wait();
 
         if ($response->getStatusCode() >= 200 && $response->getStatusCode() <= 299)
