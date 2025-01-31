@@ -258,14 +258,15 @@ class OzonHelper
     public function getProducts(): ?array
     {
         /* https://docs.ozon.ru/api/seller/#operation/ProductAPI_GetProductListv3 */
-        
+
         $client = new Client();
         $headers = [
             'Client-Id' => $this->client_id,
             'Api-Key' => $this->token
         ];
         $body = json_encode([
-            'limit' => 1000
+            'limit' => 1000,
+            'filter' => (object)[]
         ]);
 
         $request = new Request('POST', "{$this->endpoint}/v3/product/list", $headers, $body);
