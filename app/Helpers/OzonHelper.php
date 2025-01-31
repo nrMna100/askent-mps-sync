@@ -257,7 +257,8 @@ class OzonHelper
      */
     public function getProducts(): ?array
     {
-        /* https://docs.ozon.ru/api/seller/#operation/ProductAPI_GetProductList */
+        /* https://docs.ozon.ru/api/seller/#operation/ProductAPI_GetProductListv3 */
+        
         $client = new Client();
         $headers = [
             'Client-Id' => $this->client_id,
@@ -267,7 +268,7 @@ class OzonHelper
             'limit' => 1000
         ]);
 
-        $request = new Request('POST', "{$this->endpoint}/v2/product/list", $headers, $body);
+        $request = new Request('POST', "{$this->endpoint}/v3/product/list", $headers, $body);
         $response = $client->sendAsync($request)->wait();
 
         if ($response->getStatusCode() >= 200 && $response->getStatusCode() <= 299) {
