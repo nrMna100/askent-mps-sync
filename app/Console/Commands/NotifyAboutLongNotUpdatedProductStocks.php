@@ -3,7 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Helpers\TelegramHelper;
-use App\Models\ProductStocksPending;
+use App\Models\ProductStockTransaction;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 
@@ -29,12 +29,10 @@ class NotifyAboutLongNotUpdatedProductStocks extends Command
     public function handle()
     {
         $tg = new TelegramHelper();
-        $products_stocks_pending = ProductStocksPending::all();
 
-        foreach ($products_stocks_pending as $product_stocks_pending) {
-            $minutes_not_updated = 30;
-            if (!$product_stocks_pending->allAvailableProductsAreUpdated() && !$product_stocks_pending->updated_at() <= Carbon::now()->subMinutes($minutes_not_updated)) {
-                $tg->sendMessage("Остатки товара: «{$product_stocks_pending->product->article}» не были обновлены за последние {$minutes_not_updated} минут", config('services.telegram.groups.info.id'));
+        foreach (ProductStockTransaction::where('stocks_are_updated', false)->get() as $blocked_transaction) {
+            if ($blocked_transaction->blocked_at <= Carbon::now()->subMinutes(15)) {
+                $tg->sendMessage("Остатки товара: «{$blocked_transaction->product()->article}» не были обновлены c: {$blocked_transaction->blocked_at}", config('services.telegram.groups.info.id'));
             }
         }
     }

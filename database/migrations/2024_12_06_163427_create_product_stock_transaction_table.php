@@ -10,15 +10,16 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        Schema::create('product_stocks_pending', function (Blueprint $table) {
+        Schema::create('product_stock_transactions', function (Blueprint $table) {
             $table->id();
             $table->string('product_id');
             $table->integer('wb_mp_stock')->nullable();
-            $table->boolean('wb_is_updated')->default(false);
             $table->integer('ozon_mp_stock')->nullable();
-            $table->boolean('ozon_is_updated')->default(false);
             $table->integer('yandex_market_mp_stock')->nullable();
-            $table->boolean('yandex_market_is_updated')->default(false);
+            $table->boolean('stocks_are_updated')->default(true);
+            $table->string('mp_initiated_block')->nullable();
+            $table->string('mp_initiated_transaction')->nullable();
+            $table->timestamp('blocked_at')->nullable();
             $table->timestamps();
         });
     }
@@ -28,6 +29,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('product_stocks_pending');
+        Schema::dropIfExists('product_stock_transactions');
     }
 };

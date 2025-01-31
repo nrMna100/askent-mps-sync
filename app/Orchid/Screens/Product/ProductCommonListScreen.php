@@ -11,7 +11,7 @@ use App\Models\Product;
 use App\Models\ProductChange;
 use App\Models\ProductChangeGroup;
 use App\Models\ProductStock;
-use App\Models\ProductStocksPending;
+use App\Models\ProductStockTransaction;
 use App\Orchid\Classes\PricesManager;
 use App\Orchid\Fields\LinkWithHTML;
 use App\Orchid\Layouts\Product\ProductQuickFilters;
@@ -198,9 +198,9 @@ class ProductCommonListScreen extends Screen
                     ->style('background-color: #fff3cd;'),
                 TD::make('actions', 'Действия')
                     ->render(function ($product) {
-                        $product_stocks_pending = ProductStocksPending::where('product_id', $product->id)->first();
+                        $product_stock_transaction = ProductStockTransaction::where('product_id', $product->id)->first();
 
-                        if ($product_stocks_pending?->allAvailableProductsAreUpdated()) {
+                        if ($product_stock_transaction?->stocks_are_updated) {
                             return DropDown::make()
                                 ->icon('three-dots-vertical')
                                 ->list([

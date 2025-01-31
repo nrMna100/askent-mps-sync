@@ -8,7 +8,7 @@ use App\Models\ProductChange;
 use App\Models\ProductCode;
 use App\Models\ProductPrice;
 use App\Models\ProductStock;
-use App\Models\ProductStocksPending;
+use App\Models\ProductStockTransaction;
 use Carbon\Carbon;
 use GuzzleHttp\Client;
 use GuzzleHttp\Psr7\Request;
@@ -30,6 +30,7 @@ class YandexMarketHelper
         $this->business_id = '695773';
         $this->campaign = $campaign;
         $this->endpoint = 'https://api.partner.market.yandex.ru';
+        $this->name = "yandex_market";
     }
 
     /**
@@ -73,7 +74,7 @@ class YandexMarketHelper
                     $product = ProductCode::where('yandex_sku', $apiCard->shopSku)->first()?->product();
                     if (is_null($product) || !$this->productIsAvailable($product)) continue;
 
-                    if ($product->barcode !== "2040145037545") {
+                    if ($product->barcode !== "2017757314173") {
                         continue;
                     }
 
@@ -101,15 +102,9 @@ class YandexMarketHelper
                         }
                     }
 
-                    Log::info("current_fbs_stock " . $current_fbs_stock);
-                    Log::info("ya_fbs_stock " . $ya_fbs_stock);
                     if ($current_fbs_stock != $ya_fbs_stock) {
-                        ProductStocksPending::updateOrCreate(
-                            ['product_id' => $product->id],
-                            ['yandex_market_mp_stock' => $ya_fbs_stock]
-                        );
 
-                        if (!$this->productStocksAreUpdated($product->id)) {
+                        if (!ProductStockTransaction::transactionIsSuccessful($product, $this, $ya_fbs_stock)) {
                             continue;
                         }
 
@@ -196,40 +191,44 @@ class YandexMarketHelper
         return $product->availability()->yandex;
     }
 
-    public function productStocksAreUpdated(int $product_id): bool
+//    public function productStocksTransactionIsSuccessful(int $product_id): bool
+//    {
+//        $productStock = ProductStock::where('product_id', $product_id)->first();
+//        $pendingStock = ProductStockTransaction::where('product_id', $product_id)->first();
+//        $productCode = ProductCode::where('product_id', $product_id)->first();
+//
+//        $crmStock = $productStock->yandex_market_fbs;
+//        $mpStock = $pendingStock->yandex_market_mp_stock;
+//        $yandexSku = $productCode->yandex_sku;
+//
+//        $mpStockAdjusted = null;
+//        $orders = $this->fetchYandexOrders($pendingStock->blocked_at);
+//
+//        if (!is_null($orders)) {
+//            $productOrders = $this->filterProductOrders($orders, $yandexSku);
+//
+//            [$ordered, $returned] = $this->calculateOrderStatusCounts($productOrders);
+//
+//            $mpStockAdjusted = $mpStock + $ordered - $returned;
+//        }
+//
+//        return !is_null($mpStockAdjusted) && $mpStockAdjusted === $crmStock;
+//    }
+
+    public function getOrdersAndReturnsSinceTransitionIsBlocked(ProductStockTransaction $product_stocks_transaction): object
     {
-        $productStock = ProductStock::where('product_id', $product_id)->first();
-        $pendingStock = ProductStocksPending::where('product_id', $product_id)->first();
-        $productCode = ProductCode::where('product_id', $product_id)->first();
+        $orders = $this->fetchYandexOrders($product_stocks_transaction->blocked_at);
 
-        if (!$productStock || !$pendingStock || !$productCode) {
-            return false;
+        if (!is_null($orders)) {
+            $productOrders = $this->filterProductOrders($orders, $product_stocks_transaction->product_codes()?->yandex_sku);
+
+            return $this->calculateOrderStatusCounts($productOrders);
         }
 
-        $crmStock = $productStock->yandex_market_fbs;
-        $mpStock = $pendingStock->yandex_market_mp_stock;
-        $yandexSku = $productCode->yandex_sku;
-
-        $orders = $this->fetchYandexOrders();
-        if ($orders === null) {
-            return false;
-        }
-
-        $productOrders = $this->filterProductOrders($orders, $yandexSku);
-
-        [$ordered, $returned] = $this->calculateOrderStatusCounts($productOrders);
-
-        $mpStockAdjusted = $mpStock - $ordered + $returned;
-
-        if ($mpStockAdjusted === $crmStock) {
-            $pendingStock->update(['yandex_market_is_updated' => true]);
-            return true;
-        }
-
-        return false;
+        return (object)[];
     }
 
-    private function fetchYandexOrders(): ?array
+    private function fetchYandexOrders($blockedAtTime): ?array
     {
         $headers = [
             'Authorization' => $this->token,
@@ -239,9 +238,24 @@ class YandexMarketHelper
             $response = Http::withHeaders($headers)
                 ->get("{$this->endpoint}/campaigns/{$this->campaign}/orders", [
                     'fromDate' => Carbon::now()->subDay()->format('d-m-Y'),
+//                    'fromDate' => '20-01-2025',
                 ]);
 
-            return $response->json('orders');
+            $yesterday_orders = $response->json('orders');
+
+            $orders_since_transaction_is_blocked = [];
+
+            if (!is_null($yesterday_orders)) {
+                foreach ($yesterday_orders as $order) {
+//                    if (Carbon::parse('21-01-2025 17:16:39') <= Carbon::parse($order["updatedAt"])) {
+                    if ($blockedAtTime <= Carbon::parse($order["updatedAt"])) {
+                        $orders_since_transaction_is_blocked[] = $order;
+                    }
+                }
+            }
+
+            return $orders_since_transaction_is_blocked;
+
         } catch (\Exception $e) {
             Log::error("Failed to fetch Yandex orders: " . $e->getMessage());
             return null;
@@ -267,7 +281,7 @@ class YandexMarketHelper
         return $filteredOrders;
     }
 
-    private function calculateOrderStatusCounts(array $productOrders): array
+    private function calculateOrderStatusCounts(array $productOrders): object
     {
         $orderedStatuses = [
             'DELIVERED', 'DELIVERY', 'PICKUP', 'PROCESSING', 'PENDING',
@@ -289,7 +303,7 @@ class YandexMarketHelper
             }
         }
 
-        return [$ordered, $returned];
+        return (object)["ordered" => $ordered, "returned" => $returned];
     }
 
     public function importPricesFromMps(): void
@@ -368,7 +382,7 @@ class YandexMarketHelper
         return null;
     }
 
-    public function exportStocksToMps(Product $product, ProductStock $productStock): void
+    public function exportStocksToMps(Product $product, ProductStock $productStock, ProductStockTransaction $product_stock_transaction): void
     {
         if ($this->productIsAvailable($product) && $this->productExists($product) && $product->count !== $productStock->yandex_market_fbs) {
 
@@ -391,6 +405,7 @@ class YandexMarketHelper
                 CommonHelper::update_change_group_time_for_fbs($change, $product->id);
 
                 $productStock->fill(['yandex_market_fbs' => $product->count])->save();
+                $product_stock_transaction->fill(["{$this->name}_mp_stock" => $product->count])->save();
             }
         }
     }

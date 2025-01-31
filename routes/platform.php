@@ -15,7 +15,7 @@ use App\Orchid\Screens\Product\ProductCommonListScreen;
 use App\Orchid\Screens\Product\ProductCompareArticlesScreen;
 use App\Orchid\Screens\Product\ProductInfoScreen;
 use App\Orchid\Screens\Product\ProductListScreen;
-use App\Orchid\Screens\Product\ProductStocksPendingScreen;
+use App\Orchid\Screens\Product\ProductStockTransactionScreen;
 use App\Orchid\Screens\Product\StockCompareListScreen;
 use App\Orchid\Screens\Role\RoleEditScreen;
 use App\Orchid\Screens\Role\RoleListScreen;
@@ -110,12 +110,12 @@ Route::screen('/products/compare_articles', ProductCompareArticlesScreen::class)
         ->parent('platform.products')
         ->push('Сопоставить артикулы', route('platform.products.compare_articles')));
 
-// Platform -> Products -> Stocks pending
-Route::screen('/products/stocks_pending', ProductStocksPendingScreen::class)
-    ->name('platform.products.stocks_pending')
+// Platform -> Products -> Stock transactions
+Route::screen('/products/stock_transactions', ProductStockTransactionScreen::class)
+    ->name('platform.products.stock_transactions')
     ->breadcrumbs(fn(Trail $trail) => $trail
         ->parent('platform.products')
-        ->push('Список товаров с не обновленными остатками', route('platform.products.stocks_pending')));
+        ->push('Список транзакций остатков', route('platform.products.stock_transactions')));
 
 // Platform -> Products -> Info
 Route::screen('/products/{product_id}', ProductInfoScreen::class)

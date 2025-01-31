@@ -45,9 +45,9 @@ class PlatformProvider extends OrchidServiceProvider
                 ->icon('boxes')
                 ->route(config('platform.index')),
 
-            Menu::make('Список товаров с не обновленными остатками')
-                ->icon('circle')
-                ->route('platform.products.stocks_pending'),
+            Menu::make('Список транзакций остатков')
+                ->icon('forward-fill')
+                ->route('platform.products.stock_transactions'),
 
             Menu::make('Список брендов')
                 ->icon('list-stars')
