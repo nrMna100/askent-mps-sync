@@ -17,17 +17,7 @@ class ProductStockTransaction extends Model
      *
      * @var string
      */
-    protected $table = 'product_stock_transactions'; // Set your custom table name here
-
-    /**
-     * @var array
-     */
-    static protected array $necessaryParamsForTransactionToBeSuccessful = [
-        'stocks_are_updated' => true,
-        'blocked_at' => null,
-        'mp_initiated_block' => null,
-        'mp_initiated_transaction' => null
-    ];
+    protected $table = 'product_stock_transactions';
 
     /**
      * @var array
@@ -53,6 +43,17 @@ class ProductStockTransaction extends Model
     ];
 
     /**
+     * @var array
+     */
+    static protected array $necessaryParamsForTransactionToBeSuccessful = [
+        'stocks_are_updated' => true,
+        'blocked_at' => null,
+        'mp_initiated_block' => null,
+        'mp_initiated_transaction' => null
+    ];
+
+
+    /**
      * Get linked product
      *
      * @return Model|HasOne|object|null
@@ -74,7 +75,6 @@ class ProductStockTransaction extends Model
 
     static function transactionIsSuccessful(Product $product, object $mp_helper_instance, int $mp_stock): bool
     {
-        // Find or create the product stock transaction record
         $product_stocks_transaction = self::firstOrCreate(
             ['product_id' => $product->id],
             [
@@ -85,7 +85,6 @@ class ProductStockTransaction extends Model
             ]
         );
 
-        // Update the transaction if it wasn't initiated
         if (is_null($product_stocks_transaction->mp_initiated_transaction)) {
             $product_stocks_transaction->update(['mp_initiated_transaction' => $mp_helper_instance->name]);
         }
@@ -93,26 +92,16 @@ class ProductStockTransaction extends Model
         if ($product_stocks_transaction->isMpInitiatedTransaction($mp_helper_instance)) {
             $product_stocks_transaction->update(["{$mp_helper_instance->name}_mp_stock" => $mp_stock]);
 
-            if ($product_stocks_transaction->stocks_are_updated) {
-                if ($mp_stock !== 0) {
-                    $product_stocks_transaction->blockTransaction($mp_helper_instance);
+            if ($product_stocks_transaction->stocks_are_updated && $mp_stock !== 0) {
+                $product_stocks_transaction->blockTransaction($mp_helper_instance);
+            }
 
-                    $ordersAndReturnsSinceTransitionIsBlocked = $mp_helper_instance->getOrdersAndReturnsSinceTransitionIsBlocked($product_stocks_transaction);
-                    if (!self::mpStockIsAdjusted($ordersAndReturnsSinceTransitionIsBlocked, $mp_stock, $product_stocks_transaction->product_stocks()["{$mp_helper_instance->name}_fbs"])) {
-                        if ($ordersAndReturnsSinceTransitionIsBlocked?->ordered > 1) {
-                            self::sendTelegramNotification($product_stocks_transaction->getMessageAboutOrderWhenTransactionIsBlocked($mp_helper_instance->name));
-                        }
-
-                        return false;
-                    }
-
-                    $product_stocks_transaction->update(self::$necessaryParamsForTransactionToBeSuccessful);
-                }
-            } else {
+            if (!$product_stocks_transaction->stocks_are_updated || $mp_stock !== 0) {
                 $ordersAndReturnsSinceTransitionIsBlocked = $mp_helper_instance->getOrdersAndReturnsSinceTransitionIsBlocked($product_stocks_transaction);
+
                 if (!self::mpStockIsAdjusted($ordersAndReturnsSinceTransitionIsBlocked, $mp_stock, $product_stocks_transaction->product_stocks()["{$mp_helper_instance->name}_fbs"])) {
-                    if ($ordersAndReturnsSinceTransitionIsBlocked?->ordered > 1) {
-                        self::sendTelegramNotification($product_stocks_transaction->getMessageAboutOrderWhenTransactionIsBlocked($mp_helper_instance->name));
+                    if ($ordersAndReturnsSinceTransitionIsBlocked?->ordered > 0) {
+                        self::sendTelegramNotification($product_stocks_transaction->getMessageAboutOrderWhenTransactionIsBlocked($mp_helper_instance->name, $mp_stock));
                     }
 
                     return false;
@@ -124,8 +113,9 @@ class ProductStockTransaction extends Model
             if (!$product_stocks_transaction->stocks_are_updated) {
 
                 $ordersAndReturnsSinceTransitionIsBlocked = $mp_helper_instance->getOrdersAndReturnsSinceTransitionIsBlocked($product_stocks_transaction);
-                if (!self::mpStockIsAdjusted($ordersAndReturnsSinceTransitionIsBlocked, $mp_stock, $product_stocks_transaction->product_stocks()["{$mp_helper_instance->name}_fbs"]) && $ordersAndReturnsSinceTransitionIsBlocked?->ordered > 1) {
-                    self::sendTelegramNotification($product_stocks_transaction->getMessageAboutOrderWhenTransactionIsBlocked($mp_helper_instance->name));
+
+                if ($ordersAndReturnsSinceTransitionIsBlocked?->ordered > 0) {
+                    self::sendTelegramNotification($product_stocks_transaction->getMessageAboutOrderWhenTransactionIsBlocked($mp_helper_instance->name, $mp_stock));
                 }
 
                 return false;
@@ -177,11 +167,18 @@ class ProductStockTransaction extends Model
         return $this->mp_initiated_transaction === $mp_helper_instance->name;
     }
 
-    private function getMessageAboutOrderWhenTransactionIsBlocked(string $mp_name): string
+    private function getMessageAboutOrderWhenTransactionIsBlocked(string $mp_name, int $mp_stock): string
     {
-        $crmStock = "{$mp_name}_fbs";
-        $mpStock = "{$mp_name}_mp_stock";
+        $crmStockKey = "{$mp_name}_fbs";
+        $productArticle = $this->product()->article;
+        $currentStock = $this->product_stocks()->$crmStockKey;
 
-        return "Тестирование: В момент заблокированной транзакции произошел заказ на {$mp_name} товара с артикулом «{$this->product()->article}». Остаток: {$this->product_stocks()->$crmStock} -> {$this->$mpStock}";
+        return sprintf(
+            "Тестирование: В момент заблокированной транзакции произошел заказ товара на %s с артикулом «%s». Остаток: %d -> %d",
+            $mp_name,
+            $productArticle,
+            $currentStock,
+            $mp_stock
+        );
     }
 }

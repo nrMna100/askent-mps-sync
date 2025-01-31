@@ -22,18 +22,20 @@ class WildberriesHelper
 {
 
     private string $discounts_prices_endpoint;
-    private string $suppliers_endpoint;
+    private string $marketplace_api_endpoint;
     private string $statistics_endpoint;
+    private string $content_api_endpoint;
     private string $token;
     private string $warehouse;
+
 
     public function __construct(string $token)
     {
         $this->token = $token;
         $this->discounts_prices_endpoint = 'https://discounts-prices-api.wb.ru';
-        $this->suppliers_endpoint = 'https://suppliers-api.wildberries.ru';
+        $this->marketplace_api_endpoint = 'https://marketplace-api.wildberries.ru';
+        $this->content_api_endpoint = 'https://content-api.wildberries.ru';
         $this->statistics_endpoint = 'https://statistics-api.wildberries.ru';
-        $this->mp_ednpoint = 'https://marketplace-api.wildberries.ru';
         $this->warehouse = '162167';
         $this->name = "wb";
     }
@@ -155,7 +157,7 @@ class WildberriesHelper
                     'Content-Type' => 'application/json'
                 ];
                 $body = json_encode(['skus' => $wb_barcodes]);
-                $request = new Request('POST', "{$this->suppliers_endpoint}/api/v3/stocks/{$this->warehouse}", $headers, $body);
+                $request = new Request('POST', "{$this->marketplace_api_endpoint}/api/v3/stocks/{$this->warehouse}", $headers, $body);
                 $response = $client->sendAsync($request)->wait();
 
                 if ($response->getStatusCode() >= 200 && $response->getStatusCode() <= 299) {
@@ -267,7 +269,7 @@ class WildberriesHelper
     {
         try {
             $response = Http::withHeaders($this->getHeaders())
-                ->post("https://marketplace-api.wildberries.ru/api/v3/orders/status", [
+                ->post("{$this->marketplace_api_endpoint}/api/v3/orders/status", [
                     'orders' => $orderIds,
                 ]);
 
@@ -446,7 +448,7 @@ class WildberriesHelper
             'orders' => $orders_ids
         ]);
 
-        $request = new Request('POST', "{$this->suppliers_endpoint}/api/v3/orders/status", $headers, $body);
+        $request = new Request('POST', "{$this->marketplace_api_endpoint}/api/v3/orders/status", $headers, $body);
         $response = $client->sendAsync($request)->wait();
 
         if ($response->getStatusCode() >= 200 && $response->getStatusCode() <= 299) {
@@ -481,7 +483,7 @@ class WildberriesHelper
             ]
         ]);
 
-        $request = new Request('POST', "{$this->suppliers_endpoint}/content/v2/get/cards/list", $headers, $body);
+        $request = new Request('POST', "{$this->content_api_endpoint}/content/v2/get/cards/list", $headers, $body);
         $response = $client->sendAsync($request)->wait();
 
         if ($response->getStatusCode() >= 200 && $response->getStatusCode() <= 299) {
@@ -609,7 +611,7 @@ class WildberriesHelper
         ]);
 
         /* Even if request is OK, we still get null response */
-        return CommonHelper::get_json_decoded_response(new Request('PUT', "{$this->suppliers_endpoint}/api/v3/stocks/{$this->warehouse}", $headers, $body));
+        return CommonHelper::get_json_decoded_response(new Request('PUT', "{$this->marketplace_api_endpoint}/api/v3/stocks/{$this->warehouse}", $headers, $body));
     }
 
     public function importCodesFromMps(?array $product_ids = null): void
@@ -689,7 +691,7 @@ class WildberriesHelper
             ]
         ]);
 
-        $request = new Request('POST', "{$this->suppliers_endpoint}/content/v2/get/cards/list", $headers, $body);
+        $request = new Request('POST', "{$this->content_api_endpoint}/content/v2/get/cards/list", $headers, $body);
         $response = $client->sendAsync($request)->wait();
 
         if ($response->getStatusCode() >= 200 && $response->getStatusCode() <= 299)
