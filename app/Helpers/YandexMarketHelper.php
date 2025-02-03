@@ -74,10 +74,6 @@ class YandexMarketHelper
                     $product = ProductCode::where('yandex_sku', $apiCard->shopSku)->first()?->product();
                     if (is_null($product) || !$this->productIsAvailable($product)) continue;
 
-                    if ($product->barcode !== "2017757314173") {
-                        continue;
-                    }
-
                     $stocks = ProductStock::where('product_id', $product->id)->first();
                     if (is_null($stocks)) continue;
 
@@ -191,31 +187,7 @@ class YandexMarketHelper
         return $product->availability()->yandex;
     }
 
-//    public function productStocksTransactionIsSuccessful(int $product_id): bool
-//    {
-//        $productStock = ProductStock::where('product_id', $product_id)->first();
-//        $pendingStock = ProductStockTransaction::where('product_id', $product_id)->first();
-//        $productCode = ProductCode::where('product_id', $product_id)->first();
-//
-//        $crmStock = $productStock->yandex_market_fbs;
-//        $mpStock = $pendingStock->yandex_market_mp_stock;
-//        $yandexSku = $productCode->yandex_sku;
-//
-//        $mpStockAdjusted = null;
-//        $orders = $this->fetchYandexOrders($pendingStock->blocked_at);
-//
-//        if (!is_null($orders)) {
-//            $productOrders = $this->filterProductOrders($orders, $yandexSku);
-//
-//            [$ordered, $returned] = $this->calculateOrderStatusCounts($productOrders);
-//
-//            $mpStockAdjusted = $mpStock + $ordered - $returned;
-//        }
-//
-//        return !is_null($mpStockAdjusted) && $mpStockAdjusted === $crmStock;
-//    }
-
-    public function getOrdersAndReturnsSinceTransitionIsBlocked(ProductStockTransaction $product_stocks_transaction): object
+    public function getOrdersAndReturnsSinceTransitionIsBlocked(ProductStockTransaction $product_stocks_transaction): ?object
     {
         $orders = $this->fetchYandexOrders($product_stocks_transaction->blocked_at);
 
@@ -225,7 +197,7 @@ class YandexMarketHelper
             return $this->calculateOrderStatusCounts($productOrders);
         }
 
-        return (object)[];
+        return null;
     }
 
     private function fetchYandexOrders($blockedAtTime): ?array
@@ -238,7 +210,6 @@ class YandexMarketHelper
             $response = Http::withHeaders($headers)
                 ->get("{$this->endpoint}/campaigns/{$this->campaign}/orders", [
                     'fromDate' => Carbon::now()->subDay()->format('d-m-Y'),
-//                    'fromDate' => '20-01-2025',
                 ]);
 
             $yesterday_orders = $response->json('orders');
@@ -247,7 +218,6 @@ class YandexMarketHelper
 
             if (!is_null($yesterday_orders)) {
                 foreach ($yesterday_orders as $order) {
-//                    if (Carbon::parse('21-01-2025 17:16:39') <= Carbon::parse($order["updatedAt"])) {
                     if ($blockedAtTime <= Carbon::parse($order["updatedAt"])) {
                         $orders_since_transaction_is_blocked[] = $order;
                     }

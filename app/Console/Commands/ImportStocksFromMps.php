@@ -2,11 +2,14 @@
 
 namespace App\Console\Commands;
 
+use App\Helpers\CommonHelper;
 use App\Helpers\OzonHelper;
 use App\Helpers\TelegramHelper;
+use App\Helpers\WildberriesHelper;
 use App\Helpers\YandexMarketHelper;
 use App\Models\OrderSource;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
 
 class ImportStocksFromMps extends Command
 {
@@ -32,19 +35,34 @@ class ImportStocksFromMps extends Command
         $tg = new TelegramHelper();
 
         foreach (OrderSource::all() as $source) {
-//            if ($source->name === 'WildBerries') {
-//                $helper = new WildberriesHelper($source->token);
-//                $helper->importStocksFromMps();
-//            }
+            if ($source->name === 'WildBerries') {
+                try {
+                    $helper = new WildberriesHelper($source->token);
+                    $helper->importStocksFromMps();
+                } catch (\Throwable $e) {
+                    Log::error(CommonHelper::write_error($e));
+                    $tg->sendMessage(CommonHelper::write_error($e), config('services.telegram.groups.errors.id'));
+                }
+            }
 
             if ($source->name === 'Ozon') {
-                $helper = new OzonHelper($source->token, $source->login);
-                $helper->importStocksFromMps();
+                try {
+                    $helper = new OzonHelper($source->token, $source->login);
+                    $helper->importStocksFromMps();
+                } catch (\Throwable $e) {
+                    Log::error(CommonHelper::write_error($e));
+                    $tg->sendMessage(CommonHelper::write_error($e), config('services.telegram.groups.errors.id'));
+                }
             }
 
             if ($source->name === 'Яндекс.Маркет') {
-                $helper = new YandexMarketHelper($source->token, $source->login);
-                $helper->importStocksFromMps();
+                try {
+                    $helper = new YandexMarketHelper($source->token, $source->login);
+                    $helper->importStocksFromMps();
+                } catch (\Throwable $e) {
+                    Log::error(CommonHelper::write_error($e));
+                    $tg->sendMessage(CommonHelper::write_error($e), config('services.telegram.groups.errors.id'));
+                }
             }
         }
     }

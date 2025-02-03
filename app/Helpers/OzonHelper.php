@@ -98,9 +98,6 @@ class OzonHelper
                 if (is_null($product_codes)) continue;
 
                 $product = Product::find($product_codes->product_id);
-                if ($product->barcode !== "2017757314173") {
-                    continue;
-                }
 
                 if (is_null($product)) continue;
 
@@ -162,9 +159,7 @@ class OzonHelper
                 $product_stocks->ozon_fbs_reserved = $apiCardStocks["fbs_reserved"];
                 $product_stocks->save();
 
-//                $product_fbs_stocks_without_reserve = 0;
                 $product_fbs_stocks_without_reserve = $apiCardStocks["fbs_present"] - $product_stocks->ozon_fbs_reserved;
-
 
                 if ($product_fbs_stocks !== $product_fbs_stocks_without_reserve) {
 
@@ -239,31 +234,7 @@ class OzonHelper
         return $product->availability()->ozon;
     }
 
-//    public function productStocksTransactionIsSuccessful(int $product_id): bool
-//    {
-//        $productStock = ProductStock::where('product_id', $product_id)->first();
-//        $pendingStock = ProductStockTransaction::where('product_id', $product_id)->first();
-//        $productCode = ProductCode::where('product_id', $product_id)->first();
-//
-//        $crmStock = $productStock->ozon_fbs;
-//        $mpStock = $pendingStock->ozon_mp_stock;
-//        $ozonArticle = $productCode->ozon_article;
-//
-//        $mpStockAdjusted = null;
-//        $orders = $this->fetchOzonOrders($pendingStock->blocked_at);
-//
-//        if (!is_null($orders)) {
-//            $productOrders = $this->filterProductOrders($orders, $ozonArticle);
-//
-//            [$ordered, $returned] = $this->calculateOrderStatusCounts($productOrders);
-//
-//            $mpStockAdjusted = $mpStock + $ordered - $returned;
-//        }
-//
-//        return !is_null($mpStockAdjusted) && $mpStockAdjusted === $crmStock;
-//    }
-
-    public function getOrdersAndReturnsSinceTransitionIsBlocked(ProductStockTransaction $product_stocks_transaction): object
+    public function getOrdersAndReturnsSinceTransitionIsBlocked(ProductStockTransaction $product_stocks_transaction): ?object
     {
         $orders = $this->fetchOzonOrders($product_stocks_transaction->blocked_at);
 
@@ -273,7 +244,7 @@ class OzonHelper
             return $this->calculateOrderStatusCounts($productOrders);
         }
 
-        return (object)[];
+        return null;
     }
 
     private function fetchOzonOrders(string $dateFrom): ?array
@@ -285,8 +256,7 @@ class OzonHelper
 
         $body = [
             'filter' => [
-//                'since' => Carbon::parse($dateFrom)->toIso8601String(),
-                'since' => "2024-12-10T16:50:00+03:00",
+                'since' => Carbon::parse($dateFrom)->toIso8601String(),
                 'to' => Carbon::now()->toIso8601String(),
             ],
             'limit' => 1000,
@@ -380,17 +350,19 @@ class OzonHelper
      */
     public function getProducts(): ?array
     {
-        /* https://docs.ozon.ru/api/seller/#operation/ProductAPI_GetProductList */
+        /* https://docs.ozon.ru/api/seller/#operation/ProductAPI_GetProductListv3 */
+
         $client = new Client();
         $headers = [
             'Client-Id' => $this->client_id,
             'Api-Key' => $this->token
         ];
         $body = json_encode([
-            'limit' => 1000
+            'limit' => 1000,
+            'filter' => (object)[]
         ]);
 
-        $request = new Request('POST', "{$this->endpoint}/v2/product/list", $headers, $body);
+        $request = new Request('POST', "{$this->endpoint}/v3/product/list", $headers, $body);
         $response = $client->sendAsync($request)->wait();
 
         if ($response->getStatusCode() >= 200 && $response->getStatusCode() <= 299) {

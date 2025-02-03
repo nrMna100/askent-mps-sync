@@ -36,8 +36,7 @@ class ExportStocksToMps extends Command
      */
     public function handle()
     {
-        $productStocks = collect([ProductStock::where("product_id", 4)->first()]);
-//        $productStocks = ProductStock::all();
+        $productStocks = ProductStock::all();
         if ($productStocks->isEmpty()) return;
 
         $tg = new TelegramHelper();
@@ -50,7 +49,7 @@ class ExportStocksToMps extends Command
             if (is_null($product) || $product->availability()->isCompletelyTurnedOff()) continue;
 
             $product_stock_transaction = ProductStockTransaction::where('product_id', $product->id)->first();
-            if (is_null($product_stock_transaction) || $product_stock_transaction?->stocks_are_updated) continue;
+            if (!$product_stock_transaction?->stocks_are_updated) continue;
 
             foreach (OrderSource::all() as $source) {
                 if ($source->name === 'WildBerries') {

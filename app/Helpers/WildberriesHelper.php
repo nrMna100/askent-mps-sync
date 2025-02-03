@@ -50,7 +50,7 @@ class WildberriesHelper
     {
         /*https://dev.wildberries.ru/en/openapi/orders-fbs/#tag/Orders/paths/~1api~1v3~1orders~1new/get*/
         $response = Http::withHeaders($this->getHeaders())
-            ->get("https://marketplace-api.wildberries.ru/api/v3/orders", [
+            ->get("{$this->marketplace_api_endpoint}/api/v3/orders", [
                 'limit' => 1000,
                 'next' => 0,
                 'dateFrom' => Carbon::yesterday()->timestamp,
@@ -170,10 +170,6 @@ class WildberriesHelper
                             if (is_null($product_code)) continue;
 
                             $product = Product::find($product_code->product_id);
-                            if ($product->barcode !== "2017757314173") {
-                                continue;
-                            }
-
 
                             if (is_null($product) || !$this->productIsAvailable($product)) continue;
 
@@ -239,11 +235,10 @@ class WildberriesHelper
     {
         try {
             $response = Http::withHeaders($this->getHeaders())
-                ->get("https://marketplace-api.wildberries.ru/api/v3/orders", [
+                ->get("{$this->marketplace_api_endpoint}/api/v3/orders", [
                     'limit' => 1000,
                     'next' => 0,
-                    'dateFrom' => 1736529805,
-//                    'dateFrom' => Carbon::parse($dateFrom)->timestamp,
+                    'dateFrom' => Carbon::parse($dateFrom)->timestamp,
                 ]);
 
             if (!$response->successful()) {
@@ -307,51 +302,7 @@ class WildberriesHelper
         return (object)["ordered" => $ordered, "returned" => $returned];
     }
 
-
-    public function getProductOrdersAndRefundsSinceTransactionIsBlocked(ProductStockTransaction $blocked_transaction): ?array
-    {
-        $productCode = ProductCode::where('product_id', $blocked_transaction->product_id)->first();
-
-        $orderIds = $this->fetchOrderIds($productCode->wb_id, Carbon::parse($blocked_transaction->blocked_at)->timestamp);
-
-        if (!empty($orderIds)) {
-            $orders = $this->fetchOrderStatuses($orderIds);
-
-            if (!empty($orders)) {
-                return $this->calculateOrderStatusCounts($orders);
-            }
-        }
-
-        return null;
-    }
-
-//    public function productStocksTransactionIsSuccessful(int $product_id): bool
-//    {
-//        $productStock = ProductStock::where('product_id', $product_id)->first();
-//        $pendingStock = ProductStockTransaction::where('product_id', $product_id)->first();
-//        $productCode = ProductCode::where('product_id', $product_id)->first();
-//
-//        $crmStock = $productStock->wb_fbs;
-//        $mpStock = $pendingStock->wb_mp_stock;
-//        $wbId = $productCode->wb_id;
-//
-//        $mpStockAdjusted = null;
-//        $orderIds = $this->fetchOrderIds($wbId, $pendingStock->blocked_at);
-//
-//        if (!empty($orderIds)) {
-//            $orders = $this->fetchOrderStatuses($orderIds);
-//
-//            if (!empty($orders)) {
-//                [$ordered, $returned] = $this->calculateOrderStatusCounts($orders);
-//
-//                $mpStockAdjusted = $mpStock + $ordered - $returned;
-//            }
-//        }
-//
-//        return !is_null($mpStockAdjusted) && $mpStockAdjusted === $crmStock;
-//    }
-
-    public function getOrdersAndReturnsSinceTransitionIsBlocked(ProductStockTransaction $product_stocks_transaction): object
+    public function getOrdersAndReturnsSinceTransitionIsBlocked(ProductStockTransaction $product_stocks_transaction): ?object
     {
         $orderIds = $this->fetchOrderIds($product_stocks_transaction->product_codes()?->wb_id, $product_stocks_transaction->blocked_at);
 
@@ -363,7 +314,7 @@ class WildberriesHelper
             }
         }
 
-        return (object)[];
+        return null;
     }
 
     public function manageBlockedTransition(ProductStockTransaction $blocked_transaction, ?array $productOrdersAndRefunds): void
@@ -504,8 +455,7 @@ class WildberriesHelper
         if (!Order::where('source', 'WildBerries')->where('external_id', $order->srid)->exists()) {
             $o = new Order();
             $order_status_response = $this->fetchOrderStatuses([$order->nmId]);
-            Log::info($order->nmId);
-            Log::info(json_encode($order_status_response));
+
             $o->fill([
                 'external_id' => $order->srid,
                 'external_created_at' => Carbon::parse($order->date),
@@ -727,7 +677,6 @@ class WildberriesHelper
             $nmID = $apiData->cursor->nmID;
 
             foreach ($apiData->cards as $apiCard) {
-                Log::info($apiCard->vendorCode);
                 if (is_null(ProductCode::where('wb_article', $apiCard->vendorCode)->first()) && is_null(ProductUnsyncWbCode::where('wb_article', $apiCard->vendorCode)->first())) {
                     ProductUnsyncWbCode::create([
                         'wb_article' => $apiCard->vendorCode,
@@ -743,7 +692,7 @@ class WildberriesHelper
     {
         try {
             $response = Http::withHeaders($this->getHeaders())
-                ->post("https://marketplace-api.wildberries.ru/api/v3/orders/status", [
+                ->post("{$this->marketplace_api_endpoint}/api/v3/orders/status", [
                     'orders' => $orderId,
                 ]);
 

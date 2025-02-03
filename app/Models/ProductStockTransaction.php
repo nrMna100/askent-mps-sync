@@ -99,8 +99,12 @@ class ProductStockTransaction extends Model
             if (!$product_stocks_transaction->stocks_are_updated || $mp_stock !== 0) {
                 $ordersAndReturnsSinceTransitionIsBlocked = $mp_helper_instance->getOrdersAndReturnsSinceTransitionIsBlocked($product_stocks_transaction);
 
+                if (is_null($ordersAndReturnsSinceTransitionIsBlocked)) {
+                    return false;
+                }
+
                 if (!self::mpStockIsAdjusted($ordersAndReturnsSinceTransitionIsBlocked, $mp_stock, $product_stocks_transaction->product_stocks()["{$mp_helper_instance->name}_fbs"])) {
-                    if ($ordersAndReturnsSinceTransitionIsBlocked?->ordered > 0) {
+                    if ($ordersAndReturnsSinceTransitionIsBlocked->ordered > 0 || $ordersAndReturnsSinceTransitionIsBlocked->returned > 0) {
                         self::sendTelegramNotification($product_stocks_transaction->getMessageAboutOrderWhenTransactionIsBlocked($mp_helper_instance->name, $mp_stock));
                     }
 
@@ -111,10 +115,9 @@ class ProductStockTransaction extends Model
             }
         } else {
             if (!$product_stocks_transaction->stocks_are_updated) {
-
                 $ordersAndReturnsSinceTransitionIsBlocked = $mp_helper_instance->getOrdersAndReturnsSinceTransitionIsBlocked($product_stocks_transaction);
 
-                if ($ordersAndReturnsSinceTransitionIsBlocked?->ordered > 0) {
+                if (!is_null($ordersAndReturnsSinceTransitionIsBlocked) && $ordersAndReturnsSinceTransitionIsBlocked->ordered > 0 || $ordersAndReturnsSinceTransitionIsBlocked->returned > 0) {
                     self::sendTelegramNotification($product_stocks_transaction->getMessageAboutOrderWhenTransactionIsBlocked($mp_helper_instance->name, $mp_stock));
                 }
 
@@ -143,6 +146,16 @@ class ProductStockTransaction extends Model
         );
     }
 
+    private function mpInitiatedTransactionHasZeroStock(): bool
+    {
+        return $this["{$this->mp_initiated_transaction}_mp_stock"] === 0;
+    }
+
+    private function isMpInitiatedTransaction(object $mp_helper_instance): bool
+    {
+        return $this->mp_initiated_transaction === $mp_helper_instance->name;
+    }
+
     private function blockTransaction(object $mp_helper_instance): void
     {
         $blocked_data = [
@@ -157,26 +170,15 @@ class ProductStockTransaction extends Model
         $this->update($blocked_data);
     }
 
-    private function mpInitiatedTransactionHasZeroStock(): bool
-    {
-        return $this["{$this->mp_initiated_transaction}_mp_stock"] === 0;
-    }
-
-    private function isMpInitiatedTransaction(object $mp_helper_instance): bool
-    {
-        return $this->mp_initiated_transaction === $mp_helper_instance->name;
-    }
-
     private function getMessageAboutOrderWhenTransactionIsBlocked(string $mp_name, int $mp_stock): string
     {
-        $crmStockKey = "{$mp_name}_fbs";
-        $productArticle = $this->product()->article;
-        $currentStock = $this->product_stocks()->$crmStockKey;
+        $currentStock = $this->product_stocks()["{$mp_name}_fbs"];
 
         return sprintf(
-            "Тестирование: В момент заблокированной транзакции произошел заказ товара на %s с артикулом «%s». Остаток: %d -> %d",
+            "В момент заблокированной транзакции произошел %s товара на %s с артикулом «%s». Остаток: %d -> %d",
+            $currentStock > $mp_stock ? "заказ" : "возврат",
             $mp_name,
-            $productArticle,
+            $this->product()->article,
             $currentStock,
             $mp_stock
         );
