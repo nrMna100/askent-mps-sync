@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Models\Product;
 use App\Orchid\Screens\Brand\BrandListScreen;
 use App\Orchid\Screens\Order\OrderInfoScreen;
 use App\Orchid\Screens\Order\OrderListScreen;
@@ -15,7 +14,6 @@ use App\Orchid\Screens\Product\ProductCommonListScreen;
 use App\Orchid\Screens\Product\ProductCompareArticlesScreen;
 use App\Orchid\Screens\Product\ProductInfoScreen;
 use App\Orchid\Screens\Product\ProductListScreen;
-use App\Orchid\Screens\Product\ProductStockTransactionScreen;
 use App\Orchid\Screens\Product\StockCompareListScreen;
 use App\Orchid\Screens\Role\RoleEditScreen;
 use App\Orchid\Screens\Role\RoleListScreen;
@@ -110,19 +108,12 @@ Route::screen('/products/compare_articles', ProductCompareArticlesScreen::class)
         ->parent('platform.products')
         ->push('Сопоставить артикулы', route('platform.products.compare_articles')));
 
-// Platform -> Products -> Stock transactions
-Route::screen('/products/stock_transactions', ProductStockTransactionScreen::class)
-    ->name('platform.products.stock_transactions')
-    ->breadcrumbs(fn(Trail $trail) => $trail
-        ->parent('platform.products')
-        ->push('Список транзакций остатков', route('platform.products.stock_transactions')));
-
 // Platform -> Products -> Info
 Route::screen('/products/{product_id}', ProductInfoScreen::class)
     ->name('platform.products.info')
     ->breadcrumbs(fn(Trail $trail, $product_id) => $trail
         ->parent('platform.products')
-        ->push('Товар ' . Product::find($product_id)->article));
+        ->push('Товар ' . \App\Models\Product::find($product_id)->article));
 
 // Platform -> Brands
 Route::screen('/brands', BrandListScreen::class)

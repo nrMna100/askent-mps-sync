@@ -16,7 +16,6 @@ use App\Models\ProductChangeGroup;
 use App\Models\ProductCode;
 use App\Models\ProductPrice;
 use App\Models\ProductStock;
-use App\Models\ProductStockTransaction;
 use App\Orchid\Classes\PricesManager;
 use App\Orchid\Fields\LinkWithHTML;
 use App\Orchid\Filters\Product\OzonArticleFilter;
@@ -295,43 +294,26 @@ class ProductListScreen extends Screen
                     ->defaultHidden(),
                 TD::make('actions', 'Действия')
                     ->render(function ($product) {
-                        $product_stock_transaction = ProductStockTransaction::where('product_id', $product->id)->first();
-
-                        if (is_null($product_stock_transaction) || $product_stock_transaction->stocks_are_updated) {
-                            return DropDown::make()
-                                ->icon('three-dots-vertical')
-                                ->list([
-                                    ModalToggle::make('Управление ценами')
-                                        ->icon('cash')
-                                        ->modal('PriceManageModal')
-                                        ->modalTitle("Управление ценами товара «{$product->article}»")
-                                        ->parameters([
-                                            'id' => $product->id
-                                        ])
-                                        ->method('managePrices'),
-                                    ModalToggle::make('Управление остатками')
-                                        ->icon('file-earmark-binary')
-                                        ->modal('StockManageModal')
-                                        ->modalTitle("Управление остатками товара «{$product->article}»")
-                                        ->parameters([
-                                            'id' => $product->id
-                                        ])
-                                        ->method('manageStock')
-                                ]);
-                        } else {
-                            return DropDown::make()
-                                ->icon('three-dots-vertical')
-                                ->list([
-                                    ModalToggle::make('Управление ценами')
-                                        ->icon('cash')
-                                        ->modal('PriceManageModal')
-                                        ->modalTitle("Управление ценами товара «{$product->article}»")
-                                        ->parameters([
-                                            'id' => $product->id
-                                        ])
-                                        ->method('managePrices'),
-                                ]);
-                        }
+                        return DropDown::make()
+                            ->icon('three-dots-vertical')
+                            ->list([
+                                ModalToggle::make('Управление ценами')
+                                    ->icon('cash')
+                                    ->modal('PriceManageModal')
+                                    ->modalTitle("Управление ценами товара «{$product->article}»")
+                                    ->parameters([
+                                        'id' => $product->id
+                                    ])
+                                    ->method('managePrices'),
+                                ModalToggle::make('Управление остатками')
+                                    ->icon('file-earmark-binary')
+                                    ->modal('StockManageModal')
+                                    ->modalTitle("Управление остатками товара «{$product->article}»")
+                                    ->parameters([
+                                        'id' => $product->id
+                                    ])
+                                    ->method('manageStock')
+                            ]);
                     })
                     ->width('100px')
                     ->align(TD::ALIGN_RIGHT),
