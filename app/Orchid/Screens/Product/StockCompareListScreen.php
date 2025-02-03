@@ -3,8 +3,8 @@
 namespace App\Orchid\Screens\Product;
 
 use App\Models\ProductStock;
-use App\Orchid\Filters\Product\Common\ProductBarcodeFilter;
 use App\Orchid\Filters\Product\Common\ProductArticleFilter;
+use App\Orchid\Filters\Product\Common\ProductBarcodeFilter;
 use App\Orchid\Layouts\ProductStock\ProductStockSelection;
 use Orchid\Screen\Action;
 use Orchid\Screen\Components\Cells\DateTimeSplit;

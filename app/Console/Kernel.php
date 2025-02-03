@@ -18,6 +18,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('app:import-prices-from-mps')->everyThirtyMinutes();
         $schedule->command('app:import-codes-from-mps')->daily();
         $schedule->command('app:import-unsync-wb-codes')->daily();
+        $schedule->command('app:notify-about-long-not-updated-product-stocks')->everyFifteenMinutes();
     }
 
     /**

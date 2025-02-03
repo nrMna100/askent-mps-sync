@@ -9,7 +9,7 @@ use App\Models\OrderSource;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
-class importUnsyncWbCodes extends Command
+class ImportUnsyncWbCodes extends Command
 {
     /**
      * The name and signature of the console command.
