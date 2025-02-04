@@ -164,7 +164,8 @@ class ProductStockTransaction extends Model
         ];
 
         if (is_null($this->blocked_at)) {
-            $blocked_data['blocked_at'] = now();
+            /* As import-stocks-from-mps command fires up every 5 minutes, we need to subtract 5 minutes from the current time to get possible orders/returns since the previous command */
+            $blocked_data['blocked_at'] = now()->subMinutes(5);
         }
 
         $this->update($blocked_data);
