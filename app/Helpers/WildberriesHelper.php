@@ -216,6 +216,8 @@ class WildberriesHelper
                                 CommonHelper::update_change_group_time_for_fbs($change, $product->id);
 
                                 $product->fill(['count' => $updated_product_stock])->save();
+                            } else {
+                                ProductStockTransaction::makeTransactionSuccessfulIfCurrentMpIsBlocked($product, $this, $stock->amount);
                             }
 
                             $product_stocks->fill([

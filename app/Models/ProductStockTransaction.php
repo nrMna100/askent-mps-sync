@@ -117,7 +117,7 @@ class ProductStockTransaction extends Model
             if (!$product_stocks_transaction->stocks_are_updated) {
                 $ordersAndReturnsSinceTransitionIsBlocked = $mp_helper_instance->getOrdersAndReturnsSinceTransitionIsBlocked($product_stocks_transaction);
 
-                if (!is_null($ordersAndReturnsSinceTransitionIsBlocked) && $ordersAndReturnsSinceTransitionIsBlocked->ordered > 0 || $ordersAndReturnsSinceTransitionIsBlocked->returned > 0) {
+                if (!is_null($ordersAndReturnsSinceTransitionIsBlocked) && ($ordersAndReturnsSinceTransitionIsBlocked->ordered > 0 || $ordersAndReturnsSinceTransitionIsBlocked->returned > 0)) {
                     self::sendTelegramNotification($product_stocks_transaction->getMessageAboutOrderWhenTransactionIsBlocked($mp_helper_instance->name, $mp_stock));
                 }
 
@@ -130,6 +130,16 @@ class ProductStockTransaction extends Model
         }
 
         return true;
+    }
+
+
+    static public function makeTransactionSuccessfulIfCurrentMpIsBlocked(Product $product, object $mp_helper_instance, int $mp_stock): void
+    {
+        $blocked_transaction = self::where('product_id', $product->id)->where('stocks_are_updated', false)->where('mp_initiated_block', $mp_helper_instance->name);
+
+        if ($blocked_transaction->exists()) {
+            $blocked_transaction->first()->update(array_merge(["{$mp_helper_instance->name}_mp_stock" => $mp_stock], self::$necessaryParamsForTransactionToBeSuccessful));
+        }
     }
 
     static public function mpStockIsAdjusted(object $ordersAndReturnsSinceTransitionIsBlocked, int $mp_stock, int $crm_stock): bool

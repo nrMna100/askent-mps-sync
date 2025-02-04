@@ -196,6 +196,8 @@ class OzonHelper
                     ]);
 
                     $product->fill(['count' => $updated_product_stock])->save();
+                } else {
+                    ProductStockTransaction::makeTransactionSuccessfulIfCurrentMpIsBlocked($product, $this, $product_fbs_stocks_without_reserve);
                 }
 
                 $product_stocks->ozon_fbs = $product_fbs_stocks_without_reserve;

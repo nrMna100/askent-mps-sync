@@ -132,6 +132,8 @@ class YandexMarketHelper
                         CommonHelper::update_change_group_time_for_fbs($change, $product->id);
 
                         $product->fill(['count' => $updated_product_stock])->save();
+                    } else {
+                        ProductStockTransaction::makeTransactionSuccessfulIfCurrentMpIsBlocked($product, $this, $ya_fbs_stock);
                     }
 
                     if ($current_fbs_reserved_stock != $ya_fbs_reserved) {
