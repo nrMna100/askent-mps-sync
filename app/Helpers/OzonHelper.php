@@ -9,9 +9,12 @@ use App\Models\ProductChangeGroup;
 use App\Models\ProductCode;
 use App\Models\ProductPrice;
 use App\Models\ProductStock;
+use App\Models\ProductStockTransaction;
 use Carbon\Carbon;
 use GuzzleHttp\Client;
 use GuzzleHttp\Psr7\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class OzonHelper
 {
@@ -26,6 +29,7 @@ class OzonHelper
         $this->token = $token;
         $this->endpoint = 'https://api-seller.ozon.ru';
         $this->warehouse_id = 22963618894000; /* warehouse_id was get by https://api-seller.ozon.ru/v1/warehouse/list method */
+        $this->name = "ozon";
     }
 
     /**
@@ -94,6 +98,7 @@ class OzonHelper
                 if (is_null($product_codes)) continue;
 
                 $product = Product::find($product_codes->product_id);
+
                 if (is_null($product)) continue;
 
                 $product_stocks = ProductStock::where('product_id', $product->id)->first();
@@ -149,6 +154,7 @@ class OzonHelper
                         'change_group_id' => CommonHelper::get_change_group_id_for_fbs($product->id),
                         'product_mps_availability' => CommonHelper::get_product_mps_availability($product)
                     ]);
+
                     CommonHelper::update_change_group_time_for_fbs($change, $product->id);
                 }
 
@@ -158,6 +164,11 @@ class OzonHelper
                 $product_fbs_stocks_without_reserve = $apiCardStocks["fbs_present"] - $product_stocks->ozon_fbs_reserved;
 
                 if ($product_fbs_stocks !== $product_fbs_stocks_without_reserve) {
+
+                    if (!ProductStockTransaction::transactionIsSuccessful($product, $this, $product_fbs_stocks_without_reserve)) {
+                        continue;
+                    }
+
                     $change = ProductChange::create([
                         'source' => 'Ozon',
                         'product_id' => $product->id,
@@ -223,6 +234,90 @@ class OzonHelper
     public function productIsAvailable(Product $product): bool
     {
         return $product->availability()->ozon;
+    }
+
+    public function getOrdersAndReturnsSinceTransitionIsBlocked(ProductStockTransaction $product_stocks_transaction): ?object
+    {
+        $orders = $this->fetchOzonOrders($product_stocks_transaction->blocked_at);
+
+        if (!is_null($orders)) {
+            $productOrders = $this->filterProductOrders($orders, $product_stocks_transaction->product_codes()?->ozon_article);
+
+            return $this->calculateOrderStatusCounts($productOrders);
+        }
+
+        return null;
+    }
+
+    private function fetchOzonOrders(string $dateFrom): ?array
+    {
+        $headers = [
+            'Client-Id' => $this->client_id,
+            'Api-Key' => $this->token,
+        ];
+
+        $body = [
+            'filter' => [
+                'since' => Carbon::parse($dateFrom)->toIso8601String(),
+                'to' => Carbon::now()->toIso8601String(),
+            ],
+            'limit' => 1000,
+        ];
+
+        try {
+            $response = Http::withHeaders($headers)
+                ->post("{$this->endpoint}/v3/posting/fbs/list", $body);
+
+            return $response->json('result.postings');
+        } catch (\Exception $e) {
+            Log::error("Failed to fetch Ozon orders: " . $e->getMessage());
+            return null;
+        }
+    }
+
+    private function filterProductOrders(array $orders, string $ozonArticle): array
+    {
+        $filteredOrders = [];
+
+        foreach ($orders as $order) {
+            foreach ($order['products'] as $product) {
+                if ($product['offer_id'] === $ozonArticle) {
+                    $filteredOrders[] = [
+                        'order_status' => $order['status'],
+                        'quantity' => $product['quantity'],
+                    ];
+                    break;
+                }
+            }
+        }
+
+        return $filteredOrders;
+    }
+
+    private function calculateOrderStatusCounts(array $productOrders): object
+    {
+        $orderedStatuses = [
+            'acceptance_in_progress', 'arbitration', 'awaiting_approve', 'awaiting_deliver',
+            'awaiting_packaging', 'awaiting_registration', 'awaiting_verification',
+            'client_arbitration', 'delivering', 'delivered', 'sent_by_seller',
+        ];
+
+        $returnedStatuses = [
+            'cancelled', 'not_accepted', 'cancelled_from_split_pending',
+        ];
+
+        $ordered = 0;
+        $returned = 0;
+
+        foreach ($productOrders as $order) {
+            if (in_array($order['order_status'], $orderedStatuses)) {
+                $ordered += $order['quantity'];
+            } elseif (in_array($order['order_status'], $returnedStatuses)) {
+                $returned += $order['quantity'];
+            }
+        }
+
+        return (object)["ordered" => $ordered, "returned" => $returned];
     }
 
     public function importPricesFromMps(): void
@@ -314,7 +409,7 @@ class OzonHelper
         return null;
     }
 
-    public function exportStocksToMps(Product $product, ProductStock $productStock): void
+    public function exportStocksToMps(Product $product, ProductStock $productStock, ProductStockTransaction $product_stock_transaction): void
     {
         if ($this->productIsAvailable($product) && $this->productExists($product) && $product->count !== $productStock->ozon_fbs) {
             $apiResponse = $this->setCount($product->codes()->ozon_article, (int)$product->codes()->ozon_id, $product->count);
@@ -337,6 +432,7 @@ class OzonHelper
                     }
 
                     $productStock->fill(['ozon_fbs' => $product->count])->save();
+                    $product_stock_transaction->fill(["{$this->name}_mp_stock" => $product->count])->save();
                 } else {
                     $tg = new TelegramHelper();
                     $tg->sendMessage("Не удалось экспортировать остатки OZON для товара {$product->article} с {$productStock->ozon_fbs} на {$product->count}", config('services.telegram.groups.errors.id'));

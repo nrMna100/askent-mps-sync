@@ -8,11 +8,14 @@ use App\Models\ProductChange;
 use App\Models\ProductCode;
 use App\Models\ProductPrice;
 use App\Models\ProductStock;
+use App\Models\ProductStockTransaction;
 use Carbon\Carbon;
 use GuzzleHttp\Client;
 use GuzzleHttp\Psr7\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class YandexMarketHelper
 {
@@ -27,6 +30,7 @@ class YandexMarketHelper
         $this->business_id = '695773';
         $this->campaign = $campaign;
         $this->endpoint = 'https://api.partner.market.yandex.ru';
+        $this->name = "yandex_market";
     }
 
     /**
@@ -95,6 +99,11 @@ class YandexMarketHelper
                     }
 
                     if ($current_fbs_stock != $ya_fbs_stock) {
+
+                        if (!ProductStockTransaction::transactionIsSuccessful($product, $this, $ya_fbs_stock)) {
+                            continue;
+                        }
+
                         $change = ProductChange::create([
                             'source' => 'Yandex.Market',
                             'product_id' => $product->id,
@@ -178,6 +187,95 @@ class YandexMarketHelper
         return $product->availability()->yandex;
     }
 
+    public function getOrdersAndReturnsSinceTransitionIsBlocked(ProductStockTransaction $product_stocks_transaction): ?object
+    {
+        $orders = $this->fetchYandexOrders($product_stocks_transaction->blocked_at);
+
+        if (!is_null($orders)) {
+            $productOrders = $this->filterProductOrders($orders, $product_stocks_transaction->product_codes()?->yandex_sku);
+
+            return $this->calculateOrderStatusCounts($productOrders);
+        }
+
+        return null;
+    }
+
+    private function fetchYandexOrders($blockedAtTime): ?array
+    {
+        $headers = [
+            'Authorization' => $this->token,
+        ];
+
+        try {
+            $response = Http::withHeaders($headers)
+                ->get("{$this->endpoint}/campaigns/{$this->campaign}/orders", [
+                    'fromDate' => Carbon::now()->subDay()->format('d-m-Y'),
+                ]);
+
+            $yesterday_orders = $response->json('orders');
+
+            $orders_since_transaction_is_blocked = [];
+
+            if (!is_null($yesterday_orders)) {
+                foreach ($yesterday_orders as $order) {
+                    if ($blockedAtTime <= Carbon::parse($order["updatedAt"])) {
+                        $orders_since_transaction_is_blocked[] = $order;
+                    }
+                }
+            }
+
+            return $orders_since_transaction_is_blocked;
+
+        } catch (\Exception $e) {
+            Log::error("Failed to fetch Yandex orders: " . $e->getMessage());
+            return null;
+        }
+    }
+
+    private function filterProductOrders(array $orders, string $yandexSku): array
+    {
+        $filteredOrders = [];
+
+        foreach ($orders as $order) {
+            foreach ($order['items'] as $product) {
+                if ($product['offerId'] === $yandexSku) {
+                    $filteredOrders[] = [
+                        'order_status' => $order['status'],
+                        'quantity' => $product['count'],
+                    ];
+                    break;
+                }
+            }
+        }
+
+        return $filteredOrders;
+    }
+
+    private function calculateOrderStatusCounts(array $productOrders): object
+    {
+        $orderedStatuses = [
+            'DELIVERED', 'DELIVERY', 'PICKUP', 'PROCESSING', 'PENDING',
+            'UNPAID', 'PLACING', 'RESERVED',
+        ];
+
+        $returnedStatuses = [
+            'RETURNED', 'PARTIALLY_RETURNED', 'CANCELLED',
+        ];
+
+        $ordered = 0;
+        $returned = 0;
+
+        foreach ($productOrders as $order) {
+            if (in_array($order['order_status'], $orderedStatuses)) {
+                $ordered += $order['quantity'];
+            } elseif (in_array($order['order_status'], $returnedStatuses)) {
+                $returned += $order['quantity'];
+            }
+        }
+
+        return (object)["ordered" => $ordered, "returned" => $returned];
+    }
+
     public function importPricesFromMps(): void
     {
         $page_token = null;
@@ -254,7 +352,7 @@ class YandexMarketHelper
         return null;
     }
 
-    public function exportStocksToMps(Product $product, ProductStock $productStock): void
+    public function exportStocksToMps(Product $product, ProductStock $productStock, ProductStockTransaction $product_stock_transaction): void
     {
         if ($this->productIsAvailable($product) && $this->productExists($product) && $product->count !== $productStock->yandex_market_fbs) {
 
@@ -277,6 +375,7 @@ class YandexMarketHelper
                 CommonHelper::update_change_group_time_for_fbs($change, $product->id);
 
                 $productStock->fill(['yandex_market_fbs' => $product->count])->save();
+                $product_stock_transaction->fill(["{$this->name}_mp_stock" => $product->count])->save();
             }
         }
     }

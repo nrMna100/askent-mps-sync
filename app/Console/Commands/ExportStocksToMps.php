@@ -11,6 +11,7 @@ use App\Models\OrderSource;
 use App\Models\Product;
 use App\Models\ProductChangeGroupTemp;
 use App\Models\ProductStock;
+use App\Models\ProductStockTransaction;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
@@ -47,11 +48,14 @@ class ExportStocksToMps extends Command
 
             if (is_null($product) || $product->availability()->isCompletelyTurnedOff()) continue;
 
+            $product_stock_transaction = ProductStockTransaction::where('product_id', $product->id)->first();
+            if (!$product_stock_transaction?->stocks_are_updated) continue;
+
             foreach (OrderSource::all() as $source) {
                 if ($source->name === 'WildBerries') {
                     try {
                         $helper = new WildberriesHelper($source->token);
-                        $helper->exportStocksToMps($product, $productStock);
+                        $helper->exportStocksToMps($product, $productStock, $product_stock_transaction);
                     } catch (\Throwable $e) {
                         Log::error(CommonHelper::write_error($e));
                         $tg->sendMessage(CommonHelper::write_error($e), config('services.telegram.groups.errors.id'));
@@ -61,7 +65,7 @@ class ExportStocksToMps extends Command
                 if ($source->name === 'Ozon') {
                     try {
                         $helper = new OzonHelper($source->token, $source->login);
-                        $helper->exportStocksToMps($product, $productStock);
+                        $helper->exportStocksToMps($product, $productStock, $product_stock_transaction);
                     } catch (\Throwable $e) {
                         Log::error(CommonHelper::write_error($e));
                         $tg->sendMessage(CommonHelper::write_error($e), config('services.telegram.groups.errors.id'));
@@ -71,13 +75,15 @@ class ExportStocksToMps extends Command
                 if ($source->name === 'Яндекс.Маркет') {
                     try {
                         $helper = new YandexMarketHelper($source->token, $source->login);
-                        $helper->exportStocksToMps($product, $productStock);
+                        $helper->exportStocksToMps($product, $productStock, $product_stock_transaction);
                     } catch (\Throwable $e) {
                         Log::error(CommonHelper::write_error($e));
                         $tg->sendMessage(CommonHelper::write_error($e), config('services.telegram.groups.errors.id'));
                     }
                 }
             }
+
+            $product_stock_transaction->update(['mp_initiated_transaction' => null]);
 
             ProductChangeGroupTemp::where("change_group_id", CommonHelper::get_change_group_id_for_fbs($product->id, false))?->delete();
         }

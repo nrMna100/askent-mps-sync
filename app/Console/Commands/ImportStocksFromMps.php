@@ -8,13 +8,7 @@ use App\Helpers\TelegramHelper;
 use App\Helpers\WildberriesHelper;
 use App\Helpers\YandexMarketHelper;
 use App\Models\OrderSource;
-use App\Models\Product;
-use App\Models\ProductChange;
-use App\Models\ProductCode;
-use App\Models\ProductPrice;
-use App\Models\ProductStock;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class ImportStocksFromMps extends Command

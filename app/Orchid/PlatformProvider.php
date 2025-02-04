@@ -8,7 +8,6 @@ use Orchid\Platform\Dashboard;
 use Orchid\Platform\ItemPermission;
 use Orchid\Platform\OrchidServiceProvider;
 use Orchid\Screen\Actions\Menu;
-use Orchid\Support\Color;
 
 class PlatformProvider extends OrchidServiceProvider
 {
@@ -45,6 +44,10 @@ class PlatformProvider extends OrchidServiceProvider
             Menu::make('Список товаров')
                 ->icon('boxes')
                 ->route(config('platform.index')),
+
+            Menu::make('Список транзакций остатков')
+                ->icon('forward-fill')
+                ->route('platform.products.stock_transactions'),
 
             Menu::make('Список брендов')
                 ->icon('list-stars')
