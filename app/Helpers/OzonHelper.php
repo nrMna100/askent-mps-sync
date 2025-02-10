@@ -13,8 +13,6 @@ use App\Models\ProductStockTransaction;
 use Carbon\Carbon;
 use GuzzleHttp\Client;
 use GuzzleHttp\Psr7\Request;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 
 class OzonHelper
 {
@@ -165,7 +163,7 @@ class OzonHelper
 
                 if ($product_fbs_stocks !== $product_fbs_stocks_without_reserve) {
 
-                    if (!ProductStockTransaction::transactionIsSuccessful($product, $this, $product_fbs_stocks_without_reserve)) {
+                    if (!ProductStockTransaction::newMpStockIsSuccessfullyProcessed($product, $this, $product_fbs_stocks_without_reserve)) {
                         continue;
                     }
 
@@ -197,7 +195,7 @@ class OzonHelper
 
                     $product->fill(['count' => $updated_product_stock])->save();
                 } else {
-                    ProductStockTransaction::makeTransactionSuccessfulIfCurrentMpIsBlocked($product, $this, $product_fbs_stocks_without_reserve);
+                    ProductStockTransaction::sameMpStockIsSuccessfullyProcessed($product, $this, $product_fbs_stocks_without_reserve);
                 }
 
                 $product_stocks->ozon_fbs = $product_fbs_stocks_without_reserve;
@@ -236,90 +234,6 @@ class OzonHelper
     public function productIsAvailable(Product $product): bool
     {
         return $product->availability()->ozon;
-    }
-
-    public function getOrdersAndReturnsSinceTransitionIsBlocked(ProductStockTransaction $product_stocks_transaction): ?object
-    {
-        $orders = $this->fetchOzonOrders($product_stocks_transaction->blocked_at);
-
-        if (!is_null($orders)) {
-            $productOrders = $this->filterProductOrders($orders, $product_stocks_transaction->product_codes()?->ozon_article);
-
-            return $this->calculateOrderStatusCounts($productOrders);
-        }
-
-        return null;
-    }
-
-    private function fetchOzonOrders(string $dateFrom): ?array
-    {
-        $headers = [
-            'Client-Id' => $this->client_id,
-            'Api-Key' => $this->token,
-        ];
-
-        $body = [
-            'filter' => [
-                'since' => Carbon::parse($dateFrom)->toIso8601String(),
-                'to' => Carbon::now()->toIso8601String(),
-            ],
-            'limit' => 1000,
-        ];
-
-        try {
-            $response = Http::withHeaders($headers)
-                ->post("{$this->endpoint}/v3/posting/fbs/list", $body);
-
-            return $response->json('result.postings');
-        } catch (\Exception $e) {
-            Log::error("Failed to fetch Ozon orders: " . $e->getMessage());
-            return null;
-        }
-    }
-
-    private function filterProductOrders(array $orders, string $ozonArticle): array
-    {
-        $filteredOrders = [];
-
-        foreach ($orders as $order) {
-            foreach ($order['products'] as $product) {
-                if ($product['offer_id'] === $ozonArticle) {
-                    $filteredOrders[] = [
-                        'order_status' => $order['status'],
-                        'quantity' => $product['quantity'],
-                    ];
-                    break;
-                }
-            }
-        }
-
-        return $filteredOrders;
-    }
-
-    private function calculateOrderStatusCounts(array $productOrders): object
-    {
-        $orderedStatuses = [
-            'acceptance_in_progress', 'arbitration', 'awaiting_approve', 'awaiting_deliver',
-            'awaiting_packaging', 'awaiting_registration', 'awaiting_verification',
-            'client_arbitration', 'delivering', 'delivered', 'sent_by_seller',
-        ];
-
-        $returnedStatuses = [
-            'cancelled', 'not_accepted', 'cancelled_from_split_pending',
-        ];
-
-        $ordered = 0;
-        $returned = 0;
-
-        foreach ($productOrders as $order) {
-            if (in_array($order['order_status'], $orderedStatuses)) {
-                $ordered += $order['quantity'];
-            } elseif (in_array($order['order_status'], $returnedStatuses)) {
-                $returned += $order['quantity'];
-            }
-        }
-
-        return (object)["ordered" => $ordered, "returned" => $returned];
     }
 
     public function importPricesFromMps(): void
@@ -434,7 +348,10 @@ class OzonHelper
                     }
 
                     $productStock->fill(['ozon_fbs' => $product->count])->save();
-                    $product_stock_transaction->fill(["{$this->name}_mp_stock" => $product->count])->save();
+                    $product_stock_transaction->update([
+                        "{$this->name}_mp_stock" => $product->count,
+                        "{$this->name}_is_updated" => false
+                    ]);
                 } else {
                     $tg = new TelegramHelper();
                     $tg->sendMessage("Не удалось экспортировать остатки OZON для товара {$product->article} с {$productStock->ozon_fbs} на {$product->count}", config('services.telegram.groups.errors.id'));

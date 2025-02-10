@@ -42,6 +42,7 @@ class GetOrders extends Command
                     }
                 }
             }
+
             if ($source->name === 'WildBerries') {
                 $helper = new WildberriesHelper($source->token);
                 $orders = $helper->getOrders();
@@ -52,6 +53,7 @@ class GetOrders extends Command
                     }
                 }
             }
+
             if ($source->name === 'Яндекс.Маркет') {
                 $helper = new YandexMarketHelper($source->token, $source->login);
                 $orders = $helper->getOrders();

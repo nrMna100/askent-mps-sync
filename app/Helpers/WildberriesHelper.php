@@ -180,7 +180,7 @@ class WildberriesHelper
 
                             if ($product_stocks->wb_fbs != $stock->amount) {
 
-                                if (!ProductStockTransaction::transactionIsSuccessful($product, $this, $stock->amount)) {
+                                if (!ProductStockTransaction::newMpStockIsSuccessfullyProcessed($product, $this, $stock->amount)) {
                                     continue;
                                 }
 
@@ -217,7 +217,7 @@ class WildberriesHelper
 
                                 $product->fill(['count' => $updated_product_stock])->save();
                             } else {
-                                ProductStockTransaction::makeTransactionSuccessfulIfCurrentMpIsBlocked($product, $this, $stock->amount);
+                                ProductStockTransaction::sameMpStockIsSuccessfullyProcessed($product, $this, $stock->amount);
                             }
 
                             $product_stocks->fill([
@@ -233,109 +233,6 @@ class WildberriesHelper
     public function productIsAvailable(Product $product): bool
     {
         return $product->availability()->wb;
-    }
-
-
-    private function fetchOrderIds(string $wbId, string $dateFrom): array
-    {
-        try {
-            $response = Http::withHeaders($this->getHeaders())
-                ->get("{$this->marketplace_api_endpoint}/api/v3/orders", [
-                    'limit' => 1000,
-                    'next' => 0,
-                    'dateFrom' => Carbon::parse($dateFrom)->timestamp,
-                ]);
-
-            if (!$response->successful()) {
-                Log::error("Failed to fetch orders. HTTP status: {$response->status()}");
-                return [];
-            }
-
-            $data = $response->json();
-            return collect($data['orders'])
-                ->filter(fn($order) => $order['deliveryType'] === 'fbs' && (string)$order['nmId'] === $wbId)
-                ->pluck('id')
-                ->toArray();
-        } catch (\Exception $e) {
-            Log::error("Failed to fetch order IDs: " . $e->getMessage());
-            return [];
-        }
-    }
-
-    /**
-     * Fetch order statuses from the Wildberries API.
-     */
-    private function fetchOrderStatuses(array $orderIds): ?array
-    {
-        try {
-            $response = Http::withHeaders($this->getHeaders())
-                ->post("{$this->marketplace_api_endpoint}/api/v3/orders/status", [
-                    'orders' => $orderIds,
-                ]);
-
-            if (!$response->successful()) {
-                Log::error("Failed to fetch order statuses. HTTP status: {$response->status()}");
-                return null;
-            }
-
-            return $response->json()['orders'] ?? null;
-        } catch (\Exception $e) {
-            Log::error("Failed to fetch order statuses: " . $e->getMessage());
-            return null;
-        }
-    }
-
-    /**
-     * Calculate ordered and returned product counts based on order statuses
-     */
-    private function calculateOrderStatusCounts(array $orders): object
-    {
-        $orderedStatuses = ['sold', 'sorted', 'waiting', 'ready_for_pickup', 'postponed_delivery'];
-        $returnedStatuses = ['defect', 'canceled', 'canceled_by_client', 'declined_by_client', 'canceled_by_missed_call'];
-
-        $ordered = 0;
-        $returned = 0;
-
-        foreach ($orders as $order) {
-            if (in_array($order['wbStatus'], $orderedStatuses)) {
-                $ordered++;
-            } elseif (in_array($order['wbStatus'], $returnedStatuses)) {
-                $returned++;
-            }
-        }
-
-        return (object)["ordered" => $ordered, "returned" => $returned];
-    }
-
-    public function getOrdersAndReturnsSinceTransitionIsBlocked(ProductStockTransaction $product_stocks_transaction): ?object
-    {
-        $orderIds = $this->fetchOrderIds($product_stocks_transaction->product_codes()?->wb_id, $product_stocks_transaction->blocked_at);
-
-        if (!empty($orderIds)) {
-            $orders = $this->fetchOrderStatuses($orderIds);
-
-            if (!empty($orders)) {
-                return $this->calculateOrderStatusCounts($orders);
-            }
-        }
-
-        return null;
-    }
-
-    public function manageBlockedTransition(ProductStockTransaction $blocked_transaction, ?array $productOrdersAndRefunds): void
-    {
-        $mpStockAdjusted = null;
-
-        if (!is_null($productOrdersAndRefunds)) {
-            $mpStockAdjusted = $blocked_transaction->wb_mp_stock + $productOrdersAndRefunds["ordered"] - $productOrdersAndRefunds["returned"];
-        }
-
-        if (!is_null($mpStockAdjusted) && $mpStockAdjusted === $blocked_transaction->product_stocks()->wb_fbs) {
-            $blocked_transaction->update([
-                'stocks_are_updated' => true,
-                'blocked_at' => null
-            ]);
-        }
     }
 
     public function importPricesFromMps(): void
@@ -382,35 +279,6 @@ class WildberriesHelper
 
         if ($response->getStatusCode() >= 200 && $response->getStatusCode() <= 299) {
             return json_decode($response->getBody()->getContents())?->data?->listGoods;
-        }
-
-        return null;
-    }
-
-    /**
-     * Get statuses list of orders
-     *
-     * @param array $orders_ids
-     * @return array|null
-     */
-    public function getOrdersStatuses(array $orders_ids): ?array
-    {
-        /* https://dev.wildberries.ru/openapi/orders-fbs/#tag/Sborochnye-zadaniya/paths/~1api~1v3~1orders~1status/post */
-
-        $client = new Client();
-        $headers = [
-            'Authorization' => $this->token,
-            'Content-Type' => 'application/json'
-        ];
-        $body = json_encode([
-            'orders' => $orders_ids
-        ]);
-
-        $request = new Request('POST', "{$this->marketplace_api_endpoint}/api/v3/orders/status", $headers, $body);
-        $response = $client->sendAsync($request)->wait();
-
-        if ($response->getStatusCode() >= 200 && $response->getStatusCode() <= 299) {
-            return json_decode($response->getBody()->getContents())?->orders;
         }
 
         return null;
@@ -468,14 +336,38 @@ class WildberriesHelper
                 'external_id' => $order->srid,
                 'external_created_at' => Carbon::parse($order->date),
                 'total' => $order->finishedPrice,
-                'product_sku' => $order->nmId,
+                'product_barcode' => $order->supplierArticle,
                 'source' => 'WildBerries',
                 'payload' => json_encode($order),
-                'status' => is_array($order_status_response) ? $order_status_response[0]["wbStatus"] : null
+                'status' => is_array($order_status_response) && !empty($order_status_response) ? $order_status_response[0]["wbStatus"] : null
             ]);
             $o->save();
         }
     }
+
+    /**
+     * Fetch order statuses from the Wildberries API.
+     */
+    private function fetchOrderStatuses(array $orderIds): ?array
+    {
+        try {
+            $response = Http::withHeaders($this->getHeaders())
+                ->post("{$this->marketplace_api_endpoint}/api/v3/orders/status", [
+                    'orders' => $orderIds,
+                ]);
+
+            if (!$response->successful()) {
+                Log::error("Failed to fetch order statuses. HTTP status: {$response->status()}");
+                return null;
+            }
+
+            return $response->json()['orders'] ?? null;
+        } catch (\Exception $e) {
+            Log::error("Failed to fetch order statuses: " . $e->getMessage());
+            return null;
+        }
+    }
+
 
     /**
      * Update product price and discount
@@ -535,7 +427,10 @@ class WildberriesHelper
                 CommonHelper::update_change_group_time_for_fbs($change, $product->id);
 
                 $productStock->fill(['wb_fbs' => $product->count])->save();
-                $product_stock_transaction->fill(["{$this->name}_mp_stock" => $product->count])->save();
+                $product_stock_transaction->update([
+                    "{$this->name}_mp_stock" => $product->count,
+                    "{$this->name}_is_updated" => false
+                ]);
             }
         }
     }
@@ -695,26 +590,6 @@ class WildberriesHelper
                     ]);
                 }
             }
-        }
-    }
-
-    private function fetchOrderStatus(string $orderId): ?array
-    {
-        try {
-            $response = Http::withHeaders($this->getHeaders())
-                ->post("{$this->marketplace_api_endpoint}/api/v3/orders/status", [
-                    'orders' => $orderId,
-                ]);
-
-            if (!$response->successful()) {
-                Log::error("Failed to fetch order statuses. HTTP status: {$response->status()}");
-                return null;
-            }
-
-            return $response->json()['orders'] ?? null;
-        } catch (\Exception $e) {
-            Log::error("Failed to fetch order statuses: " . $e->getMessage());
-            return null;
         }
     }
 }

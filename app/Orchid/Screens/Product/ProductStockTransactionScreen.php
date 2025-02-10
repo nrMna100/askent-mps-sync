@@ -8,6 +8,7 @@ use App\Orchid\Filters\Product\Common\ProductArticleFilter;
 use App\Orchid\Filters\Product\Common\ProductBarcodeFilter;
 use App\Orchid\Layouts\ProductStockTransaction\ProductStockTransactionSelection;
 use Orchid\Screen\Actions\Button;
+use Orchid\Screen\Components\Cells\Boolean;
 use Orchid\Screen\Screen;
 use Orchid\Screen\TD;
 use Orchid\Support\Color;
@@ -23,7 +24,7 @@ class ProductStockTransactionScreen extends Screen
                 ProductArticleFilter::class,
                 ProductBarcodeFilter::class,
             ])
-                ->defaultSort('updated_at', 'DESC')
+                ->defaultSort('mp_initiated_block', 'DESC')
                 ->paginate(20)
         ];
     }
@@ -66,31 +67,51 @@ class ProductStockTransactionScreen extends Screen
                         return $result;
                     }),
 
-                TD::make('wb_mp_stock', 'Остаток WB')
+                TD::make('wb_mp_stock', 'Остатки WB')
                     ->render(function ($product_stock_transaction) {
                         return "<span class='text-muted d-block fw-bold'>CRM: {$product_stock_transaction->product_stocks()->wb_fbs}</span>
                                 <span class='text-muted d-block fw-bold'>MP: {$product_stock_transaction->wb_mp_stock}</span>";
                     }),
 
-                TD::make('ozon_mp_stock', 'Остаток OZON')
+                TD::make('wb_is_updated', 'Остатки WB обновлены')
+                    ->usingComponent(Boolean::class),
+
+                TD::make('ozon_mp_stock', 'Остатки OZON')
                     ->render(function ($product_stock_transaction) {
                         return "<span class='text-muted d-block fw-bold'>CRM: {$product_stock_transaction->product_stocks()->ozon_fbs}</span>
                                 <span class='text-muted d-block fw-bold'>MP: {$product_stock_transaction->ozon_mp_stock}</span>";
                     }),
 
-                TD::make('yandex_market_mp_stock', 'Остаток YANDEX')
+                TD::make('ozon_is_updated', 'Остатки OZON обновлены')
+                    ->usingComponent(Boolean::class),
+
+                TD::make('yandex_market_mp_stock', 'Остатки YANDEX')
                     ->render(function ($product_stock_transaction) {
                         return "<span class='text-muted d-block fw-bold'>CRM: {$product_stock_transaction->product_stocks()->yandex_market_fbs}</span>
                                 <span class='text-muted d-block fw-bold'>MP: {$product_stock_transaction->yandex_market_mp_stock}</span>";
                     }),
 
-                TD::make('stocks_are_updated', 'Остатки обновлены')
-                    ->render(function ($product_stock_transaction) {
-                        $dot_class = $product_stock_transaction->stocks_are_updated ? 'text-success' : 'text-danger';
-                        $result = "<span class='fw-bold {$dot_class}'>●</span>";
+                TD::make('yandex_market_is_updated', 'Остатки YANDEX обновлены')
+                    ->usingComponent(Boolean::class),
 
-                        if (!$product_stock_transaction->stocks_are_updated) {
+                TD::make('extra_info', 'Доп. информация')
+                    ->render(function ($product_stock_transaction) {
+                        $result = "";
+
+                        if ($product_stock_transaction->is_processing) {
+                            $result .= "<span class='text-muted d-block'>Транзакция находится в процессе проставления остатков...</span>";
+                        }
+
+                        if ($product_stock_transaction->mp_initiated_block) {
                             $result .= "<span class='text-muted d-block'>Инициатор блокировки: <span class='fw-bold text-uppercase'>{$product_stock_transaction->mp_initiated_block}</span></span>";
+                        }
+
+                        if ($product_stock_transaction->transaction_initiator) {
+                            $result .= "<span class='text-muted d-block'>Инициатор транзакции: <span class='fw-bold text-uppercase'>{$product_stock_transaction->transaction_initiator}</span></span>";
+                        }
+
+                        if ($product_stock_transaction->transaction_initiator) {
+                            $result .= "<span class='text-muted d-block'>Остаток инициатора транзакции: <span class='fw-bold text-uppercase'>{$product_stock_transaction->transaction_initiator_stock}</span></span>";
                         }
 
                         return $result;
@@ -101,7 +122,7 @@ class ProductStockTransactionScreen extends Screen
                         return Button::make('Удалить транзакцию')
                             ->icon('trash')
                             ->confirm("Вы уверены, что хотите удалить транзакцию c артикулом {$product_stock_transaction->product()->article}?")
-                            ->method('delete_record', [
+                            ->method('deleteTransaction', [
                                 'id' => $product_stock_transaction->id,
                             ])
                             ->type(Color::ERROR);
@@ -110,7 +131,7 @@ class ProductStockTransactionScreen extends Screen
         ];
     }
 
-    public function delete_record($id)
+    public function deleteTransaction($id)
     {
         $product_stock_transaction = ProductStockTransaction::find($id);
         $product_stock_transaction->delete();

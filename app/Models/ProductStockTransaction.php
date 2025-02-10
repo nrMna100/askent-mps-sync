@@ -27,31 +27,27 @@ class ProductStockTransaction extends Model
         'created_at',
         'product_id',
         'wb_mp_stock',
+        'wb_is_updated',
         'ozon_mp_stock',
+        'ozon_is_updated',
         'yandex_market_mp_stock',
-        'stocks_are_updated',
+        'yandex_market_is_updated',
+        'transaction_initiator',
+        'transaction_initiator_stock',
+        'is_processing',
         'blocked_at',
         'mp_initiated_block',
-        'mp_initiated_transaction'
     ];
 
     /**
      * @var array
      */
     protected $attributes = [
-        'stocks_are_updated' => true,
+        'wb_is_updated' => false,
+        'ozon_is_updated' => false,
+        'yandex_market_is_updated' => false,
+        'is_processing' => false
     ];
-
-    /**
-     * @var array
-     */
-    static protected array $necessaryParamsForTransactionToBeSuccessful = [
-        'stocks_are_updated' => true,
-        'blocked_at' => null,
-        'mp_initiated_block' => null,
-        'mp_initiated_transaction' => null
-    ];
-
 
     /**
      * Get linked product
@@ -68,12 +64,7 @@ class ProductStockTransaction extends Model
         return $this->hasOne(ProductStock::class, 'product_id', 'product_id')->first();
     }
 
-    public function product_codes()
-    {
-        return $this->hasOne(ProductCode::class, 'product_id', 'product_id')->first();
-    }
-
-    static function transactionIsSuccessful(Product $product, object $mp_helper_instance, int $mp_stock): bool
+    static function newMpStockIsSuccessfullyProcessed(Product $product, object $mp_helper_instance, int $mp_stock): bool
     {
         $product_stocks_transaction = self::firstOrCreate(
             ['product_id' => $product->id],
@@ -81,117 +72,142 @@ class ProductStockTransaction extends Model
                 'wb_mp_stock' => $product->stocks()->wb_fbs,
                 'ozon_mp_stock' => $product->stocks()->ozon_fbs,
                 'yandex_market_mp_stock' => $product->stocks()->yandex_market_fbs,
-                'mp_initiated_transaction' => $mp_helper_instance->name,
+                'transaction_initiator' => $mp_helper_instance->name,
+                'transaction_initiator_stock' => $mp_stock,
+                'wb_is_updated' => true,
+                'ozon_is_updated' => true,
+                'yandex_market_is_updated' => true,
             ]
         );
 
-        if (is_null($product_stocks_transaction->mp_initiated_transaction)) {
-            $product_stocks_transaction->update(['mp_initiated_transaction' => $mp_helper_instance->name]);
+        if ($product_stocks_transaction->isBlocked() && $product_stocks_transaction["{$mp_helper_instance->name}_mp_stock"] !== $mp_stock) {
+            $product_stocks_transaction->notifyAboutStockChangesWhileTransactionIsBlocked($mp_helper_instance->name, $mp_stock);
         }
 
-        if ($product_stocks_transaction->isMpInitiatedTransaction($mp_helper_instance)) {
-            $product_stocks_transaction->update(["{$mp_helper_instance->name}_mp_stock" => $mp_stock]);
+        if ($product_stocks_transaction->isBlocked() || $product_stocks_transaction->is_processing) {
+            return false;
+        }
 
-            if ($product_stocks_transaction->stocks_are_updated && $mp_stock !== 0) {
-                $product_stocks_transaction->blockTransaction($mp_helper_instance);
-            }
+        $data_to_update = ["{$mp_helper_instance->name}_mp_stock" => $mp_stock];
 
-            if (!$product_stocks_transaction->stocks_are_updated || $mp_stock !== 0) {
-                $ordersAndReturnsSinceTransitionIsBlocked = $mp_helper_instance->getOrdersAndReturnsSinceTransitionIsBlocked($product_stocks_transaction);
+        /* При том случае если инициатор транзакции один из МП*/
+        if (is_null($product_stocks_transaction->transaction_initiator) && $mp_stock !== 0) {
+            $data_to_update["transaction_initiator"] = $mp_helper_instance->name;
+        }
+        if (is_null($product_stocks_transaction->transaction_initiator_stock) && $mp_stock !== 0) {
+            $data_to_update["transaction_initiator_stock"] = $mp_stock;
+        }
 
-                if (is_null($ordersAndReturnsSinceTransitionIsBlocked)) {
-                    return false;
-                }
-
-                if (!self::mpStockIsAdjusted($ordersAndReturnsSinceTransitionIsBlocked, $mp_stock, $product_stocks_transaction->product_stocks()["{$mp_helper_instance->name}_fbs"])) {
-                    if ($ordersAndReturnsSinceTransitionIsBlocked->ordered > 0 || $ordersAndReturnsSinceTransitionIsBlocked->returned > 0) {
-                        self::sendTelegramNotification($product_stocks_transaction->getMessageAboutOrderWhenTransactionIsBlocked($mp_helper_instance->name, $mp_stock));
-                    }
-
-                    return false;
-                }
-
-                $product_stocks_transaction->update(self::$necessaryParamsForTransactionToBeSuccessful);
-            }
+        if (!$product_stocks_transaction->transactionInitiatorStockIsEqualToMpStock($mp_stock) && $mp_stock !== 0) {
+            $product_stocks_transaction->update($data_to_update);
+            $product_stocks_transaction->blockMp($mp_helper_instance);
+            return false;
         } else {
-            if (!$product_stocks_transaction->stocks_are_updated) {
-                $ordersAndReturnsSinceTransitionIsBlocked = $mp_helper_instance->getOrdersAndReturnsSinceTransitionIsBlocked($product_stocks_transaction);
+            $data_to_update["is_processing"] = true;
 
-                if (!is_null($ordersAndReturnsSinceTransitionIsBlocked) && ($ordersAndReturnsSinceTransitionIsBlocked->ordered > 0 || $ordersAndReturnsSinceTransitionIsBlocked->returned > 0)) {
-                    self::sendTelegramNotification($product_stocks_transaction->getMessageAboutOrderWhenTransactionIsBlocked($mp_helper_instance->name, $mp_stock));
+            if ($mp_stock == 0) {
+                if (!$product_stocks_transaction["{$mp_helper_instance->name}_is_updated"]) {
+                    $data_to_update["{$mp_helper_instance->name}_is_updated"] = true;
                 }
 
-                return false;
+                $data_to_update["transaction_initiator"] = $mp_helper_instance->name;
+                $data_to_update["transaction_initiator_stock"] = $mp_stock;
             }
 
-            if ($product_stocks_transaction->mpInitiatedTransactionHasZeroStock()) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-
-    static public function makeTransactionSuccessfulIfCurrentMpIsBlocked(Product $product, object $mp_helper_instance, int $mp_stock): void
-    {
-        $blocked_transaction = self::where('product_id', $product->id)->where('stocks_are_updated', false)->where('mp_initiated_block', $mp_helper_instance->name);
-
-        if ($blocked_transaction->exists()) {
-            $blocked_transaction->first()->update(array_merge(["{$mp_helper_instance->name}_mp_stock" => $mp_stock], self::$necessaryParamsForTransactionToBeSuccessful));
+            $product_stocks_transaction->update($data_to_update);
+            return true;
         }
     }
 
-    static public function mpStockIsAdjusted(object $ordersAndReturnsSinceTransitionIsBlocked, int $mp_stock, int $crm_stock): bool
+    static public function sameMpStockIsSuccessfullyProcessed(Product $product, object $mp_helper_instance, int $mp_stock): void
     {
-        return $mp_stock + $ordersAndReturnsSinceTransitionIsBlocked->ordered - $ordersAndReturnsSinceTransitionIsBlocked->returned === $crm_stock;
+        $product_stocks_transaction = self::where('product_id', $product->id)->first();
+
+        if ($product_stocks_transaction && !$product_stocks_transaction->is_processing && !$product_stocks_transaction->allMpsAreUpdated()) {
+
+            if ($product_stocks_transaction->isBlocked()) {
+                if ($product_stocks_transaction->mp_initiated_block == $mp_helper_instance->name && $product_stocks_transaction->transactionInitiatorStockIsEqualToMpStock($mp_stock)) {
+                    $product_stocks_transaction->unblockMp();
+
+                    $product_stocks_transaction->update([
+                        "{$mp_helper_instance->name}_is_updated" => true,
+                        "{$mp_helper_instance->name}_mp_stock" => $product_stocks_transaction->transaction_initiator_stock
+                    ]);
+
+                    if ($product_stocks_transaction->allMpsAreUpdated()) {
+                        $product_stocks_transaction->resetTransactionInitiator();
+                    }
+                }
+            } else {
+                if (!$product_stocks_transaction["{$mp_helper_instance->name}_is_updated"] && $product_stocks_transaction->transactionInitiatorStockIsEqualToMpStock($mp_stock)) {
+
+                    $product_stocks_transaction->update(["{$mp_helper_instance->name}_is_updated" => true]);
+
+                    if ($product_stocks_transaction->allMpsAreUpdated()) {
+                        $product_stocks_transaction->resetTransactionInitiator();
+                    }
+                }
+            }
+
+        }
     }
 
-    static public function sendTelegramNotification(string $message): void
+    private function notifyAboutStockChangesWhileTransactionIsBlocked(string $mp_name, int $mp_stock): void
     {
         $tg = new TelegramHelper();
         $tg->sendMessage(
-            $message,
+            sprintf(
+                "В момент заблокированной транзакции произошло изменение остатка товара на %s с артикулом «%s. Остаток: %d -> %d",
+                $mp_name,
+                $this->product()->article,
+                $this->product_stocks()["{$mp_name}_fbs"],
+                $mp_stock
+            ),
             config('services.telegram.groups.info.id')
         );
     }
 
-    private function mpInitiatedTransactionHasZeroStock(): bool
+    private function transactionInitiatorStockIsEqualToMpStock(int $mp_stock): bool
     {
-        return $this["{$this->mp_initiated_transaction}_mp_stock"] === 0;
+        return $this->transaction_initiator_stock == $mp_stock;
     }
 
-    private function isMpInitiatedTransaction(object $mp_helper_instance): bool
+    private function allMpsAreUpdated(): bool
     {
-        return $this->mp_initiated_transaction === $mp_helper_instance->name;
+        return $this->wb_is_updated && $this->ozon_is_updated && $this->yandex_market_is_updated;
     }
 
-    private function blockTransaction(object $mp_helper_instance): void
+    public function isBlocked(): bool
+    {
+        return (bool)$this->mp_initiated_block;
+    }
+
+    private function blockMp(object $mp_helper_instance): void
     {
         $blocked_data = [
             "mp_initiated_block" => $mp_helper_instance->name,
-            "stocks_are_updated" => false,
         ];
 
         if (is_null($this->blocked_at)) {
-            /* As import-stocks-from-mps command fires up every 5 minutes, we need to subtract 5 minutes from the current time to get possible orders/returns since the previous command */
-            $blocked_data['blocked_at'] = now()->subMinutes(5);
+            $blocked_data['blocked_at'] = now();
         }
 
         $this->update($blocked_data);
     }
 
-    private function getMessageAboutOrderWhenTransactionIsBlocked(string $mp_name, int $mp_stock): string
+    private function unblockMp(): void
     {
-        $currentStock = $this->product_stocks()["{$mp_name}_fbs"];
+        $this->update([
+            "blocked_at" => null,
+            "mp_initiated_block" => null,
+        ]);
+    }
 
-        return sprintf(
-            "В момент заблокированной транзакции произошел %s товара на %s с артикулом «%s». Остаток: %d -> %d",
-            $currentStock > $mp_stock ? "заказ" : "возврат",
-            $mp_name,
-            $this->product()->article,
-            $currentStock,
-            $mp_stock
-        );
+    private function resetTransactionInitiator(): void
+    {
+        $this->update([
+            'transaction_initiator' => null,
+            'transaction_initiator_stock' => null,
+        ]);
     }
 }

@@ -297,7 +297,7 @@ class ProductListScreen extends Screen
                     ->render(function ($product) {
                         $product_stock_transaction = ProductStockTransaction::where('product_id', $product->id)->first();
 
-                        if (is_null($product_stock_transaction) || $product_stock_transaction->stocks_are_updated) {
+                        if (is_null($product_stock_transaction) || (!$product_stock_transaction->isBlocked() && !$product_stock_transaction->is_processing)) {
                             return DropDown::make()
                                 ->icon('three-dots-vertical')
                                 ->list([
@@ -693,6 +693,16 @@ class ProductListScreen extends Screen
     {
         $product = Product::find($request->id);
         $stock = ProductStock::where('product_id', $request->id)->first();
+        $product_stocks_transaction = ProductStockTransaction::firstOrCreate(
+            ['product_id' => $product->id],
+            ['transaction_initiator' => "crm"]
+        );
+ 
+        $product_stocks_transaction->update([
+            'wb_is_updated' => false,
+            'ozon_is_updated' => false,
+            'yandex_market_is_updated' => false,
+        ]);
 
         $current_stock = (object)[
             'count' => $product->count,
@@ -700,6 +710,7 @@ class ProductListScreen extends Screen
             'wb_fbs' => (int)$stock->wb_fbs,
             'yandex_market_fbs' => (int)$stock->yandex_market_fbs,
         ];
+
         $updates = [];
         $change_group = null;
 
@@ -717,6 +728,7 @@ class ProductListScreen extends Screen
             ];
 
             $product->update(['count' => (int)$request->product['count']]);
+            $product_stocks_transaction->update(['transaction_initiator_stock' => (int)$request->product['count']]);
 
             ProductChange::create([
                 'source' => 'user',
@@ -753,6 +765,7 @@ class ProductListScreen extends Screen
                     ];
 
                     $stock->update(['ozon_fbs' => (int)$request->product['ozon_fbs']]);
+                    $product_stocks_transaction->update(['ozon_mp_stock' => (int)$request->product['ozon_fbs']]);
 
                     ProductChange::create([
                         'source' => 'user',
@@ -801,6 +814,7 @@ class ProductListScreen extends Screen
                     ];
 
                     $stock->update(['wb_fbs' => (int)$request->product['wb_fbs']]);
+                    $product_stocks_transaction->update(['wb_mp_stock' => (int)$request->product['wb_fbs']]);
 
                     ProductChange::create([
                         'source' => 'user',
@@ -848,6 +862,7 @@ class ProductListScreen extends Screen
                         'message' => 'Остаток YM (FBS) успешно обновлен'
                     ];
                     $stock->update(['yandex_market_fbs' => (int)$request->product['yandex_market_fbs']]);
+                    $product_stocks_transaction->update(['yandex_market_mp_stock' => (int)$request->product['yandex_market_fbs']]);
 
                     ProductChange::create([
                         'source' => 'user',
