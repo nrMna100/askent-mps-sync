@@ -98,8 +98,9 @@ class ProductStockTransaction extends Model
             $data_to_update["transaction_initiator_stock"] = $mp_stock;
         }
 
+        $product_stocks_transaction->update($data_to_update);
+        
         if (!$product_stocks_transaction->transactionInitiatorStockIsEqualToMpStock($mp_stock) && $mp_stock !== 0) {
-            $product_stocks_transaction->update($data_to_update);
             $product_stocks_transaction->blockMp($mp_helper_instance);
             return false;
         } else {

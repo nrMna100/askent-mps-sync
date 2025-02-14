@@ -30,7 +30,7 @@ class NotifyAboutLongNotUpdatedProductStocks extends Command
     {
         $tg = new TelegramHelper();
 
-        foreach (ProductStockTransaction::where('mp_initiated_block', true)->get() as $blocked_transaction) {
+        foreach (ProductStockTransaction::whereNotNull('mp_initiated_block')->get() as $blocked_transaction) {
             if ($blocked_transaction->blocked_at <= Carbon::now()->subMinutes(15)) {
                 $tg->sendMessage("Остатки товара: «{$blocked_transaction->product()->article}» не были обновлены c: {$blocked_transaction->blocked_at}", config('services.telegram.groups.info.id'));
             }
