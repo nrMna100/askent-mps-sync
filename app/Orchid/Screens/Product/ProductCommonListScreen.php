@@ -41,6 +41,35 @@ class ProductCommonListScreen extends Screen
                 ->join('product_codes', 'product_codes.product_id', '=', 'products.id')
                 ->join('product_stocks', 'product_stocks.product_id', '=', 'products.id')
                 ->join('product_prices', 'product_prices.product_id', '=', 'products.id')
+                ->select('products.*',
+                    'product_codes.wb_article',
+                    'product_codes.wb_barcode',
+                    'product_codes.wb_id',
+                    'product_codes.ozon_article',
+                    'product_codes.ozon_barcode',
+                    'product_codes.ozon_id',
+                    'product_codes.ozon_sku',
+                    'product_codes.yandex_article',
+                    'product_codes.yandex_barcode',
+                    'product_codes.yandex_sku',
+                    'product_stocks.wb_fbo_quantity',
+                    'product_stocks.wb_fbo',
+                    'product_stocks.wb_fbs',
+                    'product_stocks.ozon_fbs_reserved',
+                    'product_stocks.ozon_fbo',
+                    'product_stocks.ozon_fbs',
+                    'product_stocks.yandex_market_fbs_reserved',
+                    'product_stocks.yandex_market_fbs',
+                    'product_prices.wb_old_price',
+                    'product_prices.wb_discount',
+                    'product_prices.wb_price',
+                    'product_prices.ozon_old_price',
+                    'product_prices.ozon_discount',
+                    'product_prices.ozon_price',
+                    'product_prices.ya_market_old_price',
+                    'product_prices.ya_market_discount',
+                    'product_prices.ya_market_price',
+                )
                 ->defaultSort('article')
                 ->paginate()
         ];
@@ -198,7 +227,7 @@ class ProductCommonListScreen extends Screen
                     ->style('background-color: #fff3cd;'),
                 TD::make('actions', 'Действия')
                     ->render(function ($product) {
-                        $product_stock_transaction = ProductStockTransaction::where('product_id', Product::where('barcode', $product->barcode)->first()?->id)->first();
+                        $product_stock_transaction = ProductStockTransaction::where('product_id', $product->id)->first();
 
                         if (is_null($product_stock_transaction) || (!$product_stock_transaction->isBlocked() && !$product_stock_transaction->is_processing)) {
                             return DropDown::make()
